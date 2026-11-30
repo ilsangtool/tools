@@ -144,14 +144,9 @@ WATCH_ONLY_LAWS = {
     '조세특례제한법': 'tax-calc (중소기업 감면·최저한세 등)',
     '관공서의 공휴일에 관한 규정': 'tax-calc 신고 일정 (공휴일·대체공휴일 규칙) — _build/lib/holidays.js',
     '공휴일에 관한 법률': 'tax-calc 신고 일정 (공휴일 종류) — _build/lib/holidays.js',
-    '지방세법': 'home-loan 취득 비용 (주택 취득세율·중과 제11조·제13조의2)',
-    '지방세특례제한법': 'home-loan 취득 비용 (생애최초 감면 제36조의3)',
-    '공인중개사법 시행규칙': 'home-loan 취득 비용 (중개보수 상한 별표 1)',
-    '주택임대차보호법 시행령': 'home-loan 전월세 전환율 (제9조)',
-    '인지세법': 'home-loan 취득 비용 (인지세)',
 }
 WATCH_ONLY_ADMRUL = {'소비자분쟁해결기준': 'noshow-policy (외식업 예약부도 위약금)',
-                     '은행업감독규정': 'home-loan (주택담보대출 LTV·DTI 별표 6, 규제지역 지정에 따른 대출 규제) — data/rules.json의 mortgage 확인'}
+                     '은행업감독규정': 'home-loan DSR 계산기 (DSR 산정 방식·기준, 규제지역에 따른 스트레스 금리) — data/rules.json의 mortgage 확인'}
 LABEL = {'hi': '건강보험료율', 'ei': '실업급여 보험료율', 'ltcRatio': '장기요양보험료율'}
 
 def set_insurance(R, frm, field, val, src):

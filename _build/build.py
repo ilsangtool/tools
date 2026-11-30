@@ -20,7 +20,7 @@ TOOLS = [
     ('short-video', '영상 도구', '숏폼 영상 만들기'),
     ('account-book', '회계·세무', '장부·회계 프로그램'),
     ('tax-calc', '회계·세무', '세무 계산기·신고 일정'),
-    ('home-loan', '부동산', '부동산 대출·자금 계산기'),
+    ('home-loan', '부동산', '대출 상환·DSR 계산기'),
 ]
 
 def read(p, default=''):

@@ -18,7 +18,7 @@
 | 사진 용량 줄이기·HEIC 변환 | 서버 업로드 없이 여러 장을 목표 용량(KB) 이하로 줄이고, 아이폰 HEIC를 JPG로 바꿉니다. | [열기](https://ilsangtool.github.io/tools/image-resize/) |
 | 장부·회계 프로그램 | 회계·경리 통합. 거래 입력 → 복식부기 자동 분개, 분개장·원장·현금출납장, 손익계산서·재무상태표·시산표, 부가세 집계, 거래처 잔액, 급여대장(4대보험), 정기 거래, 통장 내역 붙여넣기, 여러 장부, JSON 백업·CSV | [열기](https://ilsangtool.github.io/tools/account-book/) |
 | 세무 계산기·신고 일정 | 부가세(일반·간이), 종합소득세(장부·단순·기준경비율), 원천징수(3.3%·8.8%·일용·이자), 법인세(2026년 10~25%), 4대보험 사업주 부담, 장부 의무 판정, 휴일 반영 신고 달력(.ics) | [열기](https://ilsangtool.github.io/tools/tax-calc/) |
-| 부동산 대출·자금 계산기 | 집값·연봉 → LTV·DSR(스트레스)·DTI·수도권 총액 한도로 주담대 한도, 필요 연봉 역산, 살 수 있는 집값, 여러 대출 상환표, 취득세·중개보수·인지세, 전월세 전환 | [열기](https://ilsangtool.github.io/tools/home-loan/) |
+| 대출 상환·DSR 계산기 | 여러 대출 상환표 합산·대출별 보기(원리금균등·원금균등·체증식·만기일시), 스트레스 DSR을 반영한 내 DSR·추가 대출 가능 금액·필요 연봉 | [열기](https://ilsangtool.github.io/tools/home-loan/) |
 | 증명사진 규격 자르기 | 여권·반명함·비자 규격으로 자르고 편의점에서 뽑는 4×6 인화용 판까지 만듭니다. | [열기](https://ilsangtool.github.io/tools/id-photo/) |
 
 ## 구조
@@ -37,7 +37,7 @@
 /pdf-to-hwp/           PDF 변환(한글·워드·엑셀·이미지·PPT)·나누기·합치기
 /account-book/         장부·회계 프로그램 (경리 업무 포함, 데이터는 브라우저 localStorage)
 /tax-calc/             세무 계산기·신고 일정
-/home-loan/            부동산 대출·자금 계산기
+/home-loan/            대출 상환·DSR 계산기
 /vendor/               변환 라이브러리 자체 호스팅 (pdf.js, Tesseract) — vendor/README.md 참고
 robots.txt, sitemap.xml   검색엔진 등록용
 ```

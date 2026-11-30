@@ -1,16 +1,6 @@
   .sub{font-family:inherit;font-size:12.5px;color:var(--faint);font-weight:500}
   .kor{font-size:13px;color:var(--accent);min-height:18px;margin-top:4px}
-  .tagline{font-size:13px;margin-top:6px;min-height:18px}
-  .tagline b{display:inline-block;padding:1px 8px;border-radius:999px;background:var(--accent-soft);color:var(--accent);border:1px solid var(--accent-line);font-size:12px;margin-right:4px}
-  .tagline b.ok{background:var(--ok-soft);color:var(--ok);border-color:#cfe2d6}
   .row3 .f small,.row .f small{font-weight:500;color:var(--faint)}
-  .bars{margin:6px 0 14px;display:grid;gap:6px}
-  .bars div{display:grid;grid-template-columns:130px 1fr 110px;gap:10px;align-items:center;font-size:13.5px}
-  .bars i{display:block;height:10px;border-radius:5px;background:#e6ddd2}
-  .bars i span{display:block;height:100%;border-radius:5px;background:#b9a99a}
-  .bars .min i span{background:var(--accent)}
-  .bars .min{font-weight:700;color:var(--accent)}
-  .bars em{font-style:normal;text-align:right;font-variant-numeric:tabular-nums}
   .notes{font-size:13.5px;color:var(--sub);line-height:1.7}
   .notes p{margin:6px 0}
   .quick{display:flex;gap:6px;flex-wrap:wrap;margin-top:8px}
@@ -35,49 +25,42 @@
   table.t tr.best td{background:var(--ok-soft)}
   table.t td small{color:var(--faint)}
   .bad{color:var(--bad)}
-  @media(max-width:600px){.bars div{grid-template-columns:96px 1fr 92px}#owner label{flex:1 1 calc(50% - 8px)}}
+  
   /* ---- 보기 편하게: 넓은 화면 2단(왼쪽 입력·오른쪽 결과), 탭 고정, 휴대폰 결과 바 ---- */
   main{max-width:1180px}
   .tabwrap{display:grid;grid-template-columns:minmax(0,1fr);gap:0 16px;align-items:start}
   .tabs{position:sticky;top:52px;z-index:30;background:var(--bg);padding-top:6px;margin-bottom:12px}
-  @media(min-width:960px){
-    .tabwrap.two{grid-template-columns:minmax(0,1fr) minmax(0,1fr)}
-    .tabwrap.two .tabs{grid-column:1/-1}
-    .tabwrap.two .shared{grid-column:1;grid-row:2}
-    .tabwrap.two>[data-pane]{grid-column:2;grid-row:2}
-    .sumbar{display:none!important}
-  }
-  .grp-t{font-size:13px;font-weight:700;color:var(--accent);margin:22px 0 2px;padding-top:14px;border-top:1px dashed var(--line);letter-spacing:.02em}
-  .shared h2+.grp-t{border-top:0;padding-top:4px;margin-top:10px}
-  .seg{display:grid;grid-template-columns:repeat(4,1fr);gap:8px}
-  .seg.two{grid-template-columns:1fr 1fr}
-  .seg label{display:flex;flex-direction:column;justify-content:center;align-items:flex-start;padding:10px 12px;min-height:58px}
-  .seg label span{display:flex;flex-direction:column;font-weight:600;line-height:1.3}
-  .seg label small{font-weight:500;font-size:12px;color:var(--faint);margin-top:2px}
-  .seg label:has(input:checked) small{color:inherit;opacity:.85}
-  .more{margin-top:16px;border:1px solid var(--line);border-radius:var(--r-s);padding:4px 14px 10px;background:var(--fill)}
-  .more summary{cursor:pointer;font-weight:600;font-size:14px;color:var(--ink2);padding:10px 0}
-  .more[open] summary{border-bottom:1px solid var(--line);margin-bottom:4px}
   .result .stat{grid-template-columns:repeat(2,1fr)}
   .result .stat .main{grid-column:1/-1}
   .result .stat .main b{font-size:32px}
   .stat b{font-size:20px}
-  .missing{display:none;background:var(--warn-soft);border:1px solid #f6dcb8;color:#5a3500;border-radius:var(--r-s);padding:14px 16px;font-size:14px;margin:8px 0 4px}
-  .missing.on{display:block}
-  .missing b{display:block;margin-bottom:4px}
-  .missing ul{margin:0;padding-left:18px}
   table.t td:first-child{color:var(--ink2)}
   table.t td.n{font-weight:600;color:var(--ink)}
   .notes p{padding:8px 12px;background:var(--fill);border-left:3px solid var(--accent-line);border-radius:4px}
-  .sumbar{position:fixed;left:0;right:0;bottom:0;z-index:50;display:flex;align-items:center;gap:10px;justify-content:space-between;padding:10px 16px calc(10px + env(safe-area-inset-bottom));background:var(--accent);color:#fff;font-size:14.5px;box-shadow:0 -4px 16px rgba(0,0,0,.12)}
-  .sumbar b{font-family:var(--serif);font-size:18px}
-  .sumbar button{background:#fff;color:var(--accent);border-color:#fff;min-height:38px;padding:6px 12px;font-size:13.5px;flex-shrink:0}
-  @media(max-width:600px){.seg{grid-template-columns:1fr 1fr}.result .stat .main b{font-size:26px}.tabwrap .tabs{flex-wrap:nowrap;overflow-x:auto;padding-bottom:6px;margin-left:-12px;margin-right:-12px;padding-left:12px;padding-right:12px}.tabwrap .tabs button{flex-shrink:0}}
+  @media(max-width:600px){.result .stat .main b{font-size:26px}.tabwrap .tabs{flex-wrap:nowrap;overflow-x:auto;padding-bottom:6px;margin-left:-12px;margin-right:-12px;padding-left:12px;padding-right:12px}.tabwrap .tabs button{flex-shrink:0}}
   select:has(option[value=""]:checked){color:#a89c94}
   select option{color:var(--ink)}
 
   /* 계산하기 버튼과 빠진 칸 표시 */
   button.calc{display:block;width:100%;min-height:52px;margin-top:18px;font-size:16px;font-weight:700}
   .need{border-color:var(--bad)!important;box-shadow:0 0 0 3px rgba(176,48,48,.14)}
-  #owner.need{outline:2px solid var(--bad);outline-offset:4px;border-radius:10px;box-shadow:none}
-  .plus-h{font-size:16px;margin:24px 0 8px;padding-top:16px;border-top:1px solid var(--line)}
+
+  /* 상환표 대상 고르기·대출 이름 링크 */
+  #schedPick select:first-child{flex:2}
+  button.link{background:none;border:0;padding:0;min-height:0;color:var(--accent);font:inherit;font-weight:600;text-decoration:underline;text-underline-offset:3px;cursor:pointer;text-align:left}
+  #schedNote{margin:8px 0 10px}
+  /* DSR: 갖고 있는 대출 목록·게이지 */
+  .dl{display:grid;gap:8px;margin:6px 0 10px}
+  .dl-row{align-items:flex-start;padding:10px 12px;border:1px solid var(--line);border-radius:var(--r-s);background:#fff;margin:0}
+  .dl-row small{color:var(--faint);font-weight:500}
+  .gauge{margin:6px 0 16px}
+  .gauge-bar{position:relative;height:14px;border-radius:7px;background:#ece5dc;margin-top:26px}
+  .gauge-bar i{position:absolute;top:0;bottom:0;left:0;border-radius:7px}
+  #dNow{background:var(--accent)}
+  #dNew{background:repeating-linear-gradient(45deg,#c98a93,#c98a93 6px,#dcaab0 6px,#dcaab0 12px)}
+  .gauge-bar span{position:absolute;top:-6px;bottom:-6px;width:2px;background:var(--ink);transform:translateX(-1px)}
+  .gauge-bar span::after{content:attr(data-l);position:absolute;bottom:calc(100% + 2px);left:50%;transform:translateX(-50%);font-size:12px;font-weight:700;white-space:nowrap;color:var(--ink)}
+  .gauge-k{display:flex;gap:14px;flex-wrap:wrap;font-size:12.5px;color:var(--sub);margin-top:8px}
+  .gauge-k i{display:inline-block;width:10px;height:10px;border-radius:2px;margin-right:5px;vertical-align:-1px}
+  .gauge-k .k1{background:var(--accent)}.gauge-k .k2{background:#c98a93}
+  .stat .bad{color:var(--bad)}
