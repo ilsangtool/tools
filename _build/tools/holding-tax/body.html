@@ -1,0 +1,31 @@
+  <div id="main">
+    <section class="card">
+      <h2>① 가진 주택의 공시가격</h2>
+      <p class="hint">6월 1일 기준 본인 명의 주택을 모두 넣으세요. 공시가격은 「부동산 공시가격 알리미」에서 찾을 수 있습니다 (시세의 약 70%).</p>
+      <div class="rows" id="houses"></div>
+      <div class="actions"><button type="button" class="ghost" id="addHouse">+ 주택 하나 더</button></div>
+    </section>
+
+    <section class="card" id="oneCard">
+      <h2>② 1세대 1주택 여부</h2>
+      <label class="f" for="one">세대 전체(배우자 포함)가 가진 주택이 이 집 하나뿐인가요?</label>
+      <select id="one"><option value="" selected disabled>선택하세요</option><option value="yes">예 (1세대 1주택)</option><option value="no">아니오 (세대원이 다른 집도 가짐)</option></select>
+      <div class="row" id="creditBox">
+        <div><label class="f" for="age">나이 <small>(6월 1일 기준 만 나이)</small></label><select id="age"><option value="0" selected>60세 미만</option><option value="60">60~64세 (20% 공제)</option><option value="65">65~69세 (30%)</option><option value="70">70세 이상 (40%)</option></select></div>
+        <div><label class="f" for="hold">보유 기간</label><select id="hold"><option value="0" selected>5년 미만</option><option value="5">5~10년 (20% 공제)</option><option value="10">10~15년 (40%)</option><option value="15">15년 이상 (50%)</option></select></div>
+      </div>
+    </section>
+
+    <section class="card">
+      <button type="button" class="calc" id="calcBtn" style="margin-top:0">재산세·종부세 계산하기</button>
+      <p class="stale hidden" id="staleHint">입력을 바꿨습니다. 「재산세·종부세 계산하기」를 다시 누르세요.</p>
+    </section>
+
+    <section class="card result hidden" id="result">
+      <h2>계산 결과 <small class="sub" id="rYear"></small></h2>
+      <div class="stat" id="rStat"></div>
+      <div class="tbl-wrap"><table class="t" id="rTbl"></table></div>
+      <div class="notes" id="rNotes"></div>
+      <div class="actions"><button type="button" class="ghost" id="copyBtn">결과 복사</button></div>
+    </section>
+  </div>

@@ -1,0 +1,26 @@
+  label.f small{font-weight:500;color:var(--faint)}
+  .kor{font-size:13px;color:var(--accent);min-height:18px;margin-top:4px}
+  input.m{text-align:right;font-variant-numeric:tabular-nums}
+  button.calc{display:block;width:100%;min-height:52px;margin-top:18px;font-size:16px;font-weight:700}
+  .need{border-color:var(--bad)!important;box-shadow:0 0 0 3px rgba(176,48,48,.14)}
+  .grp-t{font-size:13px;font-weight:700;color:var(--accent);margin:20px 0 2px;padding-top:14px;border-top:1px dashed var(--line);letter-spacing:.02em}
+  .card h2+.grp-t{border-top:0;padding-top:0;margin-top:8px}
+  .result .stat{grid-template-columns:repeat(2,minmax(0,1fr))}
+  .result .stat .main{grid-column:1/-1}
+  .result .stat .main b{font-size:32px}
+  .stat b{font-size:20px}
+  .stat b small{display:inline;font-size:13px;color:var(--sub);font-family:inherit;margin-left:4px}
+  table.t tr.sum td{font-weight:700;border-top:1px solid var(--ink)}
+  table.t tr.sub td{color:var(--sub)}
+  table.t td small{color:var(--faint)}
+  table.t td.n{font-weight:600}
+  .notes{font-size:13.5px;color:var(--sub);line-height:1.7;margin-top:10px}
+  .notes p{margin:6px 0;padding:8px 12px;background:var(--fill);border-left:3px solid var(--accent-line);border-radius:4px}
+  .notes p.warn{border-left-color:var(--bad)}
+  .stale{background:var(--warn-soft);border:1px solid #f6dcb8;color:#5a3500;border-radius:var(--r-s);padding:12px 14px;font-size:14px;margin:4px 0 0}
+  .rows{display:grid;gap:10px;margin:6px 0}
+  .hrow{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:8px;align-items:end;border:1px solid var(--line);border-radius:var(--r-s);padding:10px 12px;background:#fff}
+  .hrow .f{margin-top:0}
+  select:has(option[value=""]:checked){color:#a89c94}
+  select option{color:var(--ink)}
+  @media(max-width:600px){.result .stat .main b{font-size:26px}.stat b{font-size:18px}}

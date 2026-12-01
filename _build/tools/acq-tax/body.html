@@ -1,0 +1,52 @@
+  <div id="main">
+    <section class="card">
+      <h2>① 어떻게 얻나요?</h2>
+      <div class="row">
+        <div><label class="f" for="cause">취득 방법</label><select id="cause"><option value="" selected disabled>선택하세요</option><option value="buy">매매 (돈을 주고 삼)</option><option value="gift">증여 (대가 없이 받음)</option><option value="inherit">상속</option></select></div>
+        <div><label class="f" for="kind">대상</label><select id="kind"><option value="" selected disabled>선택하세요</option><option value="house">주택 (아파트·빌라·단독·주거용 오피스텔)</option><option value="other">주택 외 (토지·상가·업무용 오피스텔 등)</option></select></div>
+      </div>
+      <label class="f" for="price" id="priceL">취득가액 (매매가)</label>
+      <input type="text" id="price" class="m" inputmode="numeric" placeholder="예: 700,000,000"><div class="kor" id="priceKor"></div>
+      <p class="hint" id="priceHint"></p>
+      <label class="chk" id="areaBox"><input type="checkbox" id="small"><span>전용면적 85㎡ 이하 주택 (농어촌특별세 없음)</span></label>
+    </section>
+
+    <section class="card hidden" id="buyCard">
+      <h2>② 주택 수</h2>
+      <div class="row">
+        <div><label class="f" for="homes">이번 집을 포함한 우리 세대 주택 수</label><select id="homes"><option value="" selected disabled>선택하세요</option><option value="1">1주택</option><option value="2">2주택</option><option value="3">3주택</option><option value="4">4주택 이상</option></select></div>
+        <div><label class="f" for="adj">사는 집이 조정대상지역에 있나요?</label><select id="adj"><option value="" selected disabled>선택하세요</option><option value="yes">예</option><option value="no">아니오</option></select></div>
+      </div>
+      <p class="hint" id="adjHint"></p>
+      <label class="chk hidden" id="tempBox"><input type="checkbox" id="temp"><span>일시적 2주택 (이사 등으로 산 것이고, 기존 집을 3년 안에 팔 예정)</span></label>
+      <label class="chk hidden" id="firstBox"><input type="checkbox" id="first"><span>본인과 배우자 모두 집을 가진 적 없는 생애최초 구입 (12억 원 이하, 200만 원 감면)</span></label>
+    </section>
+
+    <section class="card hidden" id="giftCard">
+      <h2>② 증여 조건</h2>
+      <div class="row">
+        <div><label class="f" for="gadj">받는 집이 조정대상지역에 있나요?</label><select id="gadj"><option value="" selected disabled>선택하세요</option><option value="yes">예</option><option value="no">아니오</option></select></div>
+        <div><label class="f" for="pub">그 집의 공시가격 <small>(3억 원 이상이면 중과 판단)</small></label><input type="text" id="pub" class="m" inputmode="numeric" placeholder="예: 500,000,000"><div class="kor" id="pubKor"></div></div>
+      </div>
+      <label class="chk"><input type="checkbox" id="gexcept"><span>1세대 1주택자가 배우자·부모·자녀에게 증여함 (중과 제외)</span></label>
+    </section>
+
+    <section class="card hidden" id="inhCard">
+      <h2>② 상속 조건</h2>
+      <label class="chk"><input type="checkbox" id="oneHome"><span>상속받은 뒤에도 우리 세대 주택이 이 집 하나뿐 (무주택 상속 특례 0.8%)</span></label>
+      <label class="chk"><input type="checkbox" id="farm"><span>상속받는 것이 농지 (2.3%)</span></label>
+    </section>
+
+    <section class="card">
+      <button type="button" class="calc" id="calcBtn" style="margin-top:0">취득세 계산하기</button>
+      <p class="stale hidden" id="staleHint">입력을 바꿨습니다. 「취득세 계산하기」를 다시 누르세요.</p>
+    </section>
+
+    <section class="card result hidden" id="result">
+      <h2>계산 결과</h2>
+      <div class="stat" id="rStat"></div>
+      <div class="tbl-wrap"><table class="t" id="rTbl"></table></div>
+      <div class="notes" id="rNotes"></div>
+      <div class="actions"><button type="button" class="ghost" id="copyBtn">결과 복사</button></div>
+    </section>
+  </div>

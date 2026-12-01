@@ -1,0 +1,53 @@
+  <div id="main">
+    <section class="card">
+      <h2>① 남긴 재산과 빚</h2>
+      <div class="row">
+        <div><label class="f" for="assets">상속재산 총액 <small>(부동산·예금·주식·사망보험금 등 시가)</small></label><input type="text" id="assets" class="m" inputmode="numeric" placeholder="예: 1,500,000,000"><div class="kor" id="assetsKor"></div></div>
+        <div><label class="f" for="fin">그중 금융재산 <small>(예금·주식·보험금)</small></label><input type="text" id="fin" class="m" inputmode="numeric" placeholder="없으면 비움"><div class="kor" id="finKor"></div></div>
+      </div>
+      <div class="row">
+        <div><label class="f" for="debt">빚 <small>(대출·전세보증금·미납 세금·병원비 등)</small></label><input type="text" id="debt" class="m" inputmode="numeric" placeholder="없으면 비움"><div class="kor" id="debtKor"></div></div>
+        <div><label class="f" for="funeral">장례비 <small>(500만~1,000만 원 인정)</small></label><input type="text" id="funeral" class="m" inputmode="numeric" placeholder="비우면 500만 원"><div class="kor" id="funeralKor"></div></div>
+      </div>
+      <label class="chk"><input type="checkbox" id="columbarium"><span>봉안시설·자연장지 비용이 있음 (500만 원까지 더 인정)</span></label>
+      <p class="grp-t">미리 준 재산 <small class="opt">선택</small></p>
+      <div class="row">
+        <div><label class="f" for="prior">사전 증여 <small>(상속인 10년·그 밖의 사람 5년 안)</small></label><input type="text" id="prior" class="m" inputmode="numeric" placeholder="없으면 비움"><div class="kor" id="priorKor"></div></div>
+        <div><label class="f" for="priorTax">그때 낸 증여세</label><input type="text" id="priorTax" class="m" inputmode="numeric" placeholder="없으면 비움"><div class="kor" id="priorTaxKor"></div></div>
+      </div>
+    </section>
+
+    <section class="card">
+      <h2>② 가족 (상속인)</h2>
+      <div class="row">
+        <div><label class="f" for="spouse">배우자</label><select id="spouse"><option value="" selected disabled>선택하세요</option><option value="yes">있음</option><option value="no">없음</option></select></div>
+        <div><label class="f" for="kids">자녀 수</label><select id="kids"><option value="" selected disabled>선택하세요</option><option value="0">없음</option><option value="1">1명</option><option value="2">2명</option><option value="3">3명</option><option value="4">4명</option><option value="5">5명</option><option value="6">6명 이상</option></select></div>
+      </div>
+      <div id="parentBox" class="hidden"><label class="f" for="parents">자녀가 없을 때: 살아 계신 부모님</label><select id="parents"><option value="0" selected>안 계심</option><option value="1">1분</option><option value="2">2분</option></select></div>
+      <div id="spouseBox" class="hidden">
+        <label class="f" for="spouseGet">배우자가 실제로 받는 재산 <small>(비우면 법정상속분만큼 받는다고 계산)</small></label>
+        <input type="text" id="spouseGet" class="m" inputmode="numeric" placeholder="분할 협의 금액"><div class="kor" id="spouseGetKor"></div>
+      </div>
+      <p class="grp-t">추가 인적공제 <small class="opt">선택 · 일괄공제 5억 원보다 크면 이쪽을 씁니다</small></p>
+      <div class="row">
+        <div><label class="f" for="minorAges">미성년 자녀 나이 <small>(쉼표로, 예: 10, 15)</small></label><input type="text" id="minorAges" inputmode="numeric" placeholder="없으면 비움"></div>
+        <div><label class="f" for="elders">65세 이상 상속인 수 <small>(배우자 빼고)</small></label><select id="elders"><option value="0" selected>없음</option><option value="1">1명</option><option value="2">2명</option><option value="3">3명</option></select></div>
+      </div>
+      <label class="f" for="disabledYears">장애인 상속인의 기대여명 <small>(년, 여러 명이면 합계)</small></label>
+      <input type="number" id="disabledYears" min="0" max="100" inputmode="numeric" placeholder="없으면 비움">
+      <p class="grp-t">동거주택 상속공제 <small class="opt">선택</small></p>
+      <label class="chk"><input type="checkbox" id="cohabit"><span>10년 넘게 함께 산 무주택 자녀가 그 집을 상속받음</span></label>
+      <div id="cohabitBox" class="hidden"><label class="f" for="house">그 집 가격 <small>(담보 빚 뺀 금액)</small></label><input type="text" id="house" class="m" inputmode="numeric" placeholder="예: 700,000,000"><div class="kor" id="houseKor"></div></div>
+      <label class="chk"><input type="checkbox" id="onTime" checked><span>사망한 달 말일부터 6개월 안에 신고 (신고세액공제 3%)</span></label>
+      <button type="button" class="calc" id="calcBtn">상속세 계산하기</button>
+      <p class="stale hidden" id="staleHint">입력을 바꿨습니다. 「상속세 계산하기」를 다시 누르세요.</p>
+    </section>
+
+    <section class="card result hidden" id="result">
+      <h2>계산 결과</h2>
+      <div class="stat" id="rStat"></div>
+      <div class="tbl-wrap"><table class="t" id="rTbl"></table></div>
+      <div class="notes" id="rNotes"></div>
+      <div class="actions"><button type="button" class="ghost" id="copyBtn">결과 복사</button></div>
+    </section>
+  </div>

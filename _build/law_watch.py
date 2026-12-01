@@ -142,6 +142,13 @@ WATCH_ONLY_LAWS = {
     '병역법': 'date-calc (복무기간)', '병역법 시행령': 'date-calc (복무기간)',
     '부가가치세법 시행령': 'tax-calc·account-book (간이과세 업종별 부가가치율 제111조)',
     '조세특례제한법': 'tax-calc (중소기업 감면·최저한세 등)',
+    '상속세 및 증여세법': 'gift-tax·inherit-tax (세율 제26조, 증여재산 공제 제53조·제53조의2, 상속공제 제18~24조) — data/rules.json의 giftTax·inheritTax 확인',
+    '소득세법 시행령': 'transfer-tax (1세대 1주택 비과세 제154조, 다주택 중과 제167조의3·10)',
+    '지방세법': 'acq-tax·holding-tax (취득세율 제11조·제13조의2, 재산세 제110~112조) — acqTax·holdingTax 확인',
+    '지방세법 시행령': 'holding-tax (재산세 1세대 1주택 공정시장가액비율 제109조, 해마다 개정)',
+    '지방세특례제한법': 'acq-tax (생애최초 주택 감면 제36조의3)',
+    '종합부동산세법': 'holding-tax (공제 제8조, 세율 제9조) — 2027년 개편안 국회 심의 중, 공포되면 holdingTax에 새 시행일 값 추가',
+    '농어촌특별세법': 'acq-tax·holding-tax (세율 제5조)',
     '관공서의 공휴일에 관한 규정': 'tax-calc 신고 일정 (공휴일·대체공휴일 규칙) — _build/lib/holidays.js',
     '공휴일에 관한 법률': 'tax-calc 신고 일정 (공휴일 종류) — _build/lib/holidays.js',
 }

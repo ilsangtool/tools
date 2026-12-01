@@ -19,6 +19,16 @@
 | 장부·회계 프로그램 | 회계·경리 통합. 거래 입력 → 복식부기 자동 분개, 분개장·원장·현금출납장, 손익계산서·재무상태표·시산표, 부가세 집계, 거래처 잔액, 급여대장(4대보험), 정기 거래, 통장 내역 붙여넣기, 여러 장부, JSON 백업·CSV | [열기](https://ilsangtool.github.io/tools/account-book/) |
 | 세무 계산기·신고 일정 | 부가세(일반·간이), 종합소득세(장부·단순·기준경비율), 원천징수(3.3%·8.8%·일용·이자), 법인세(2026년 10~25%), 4대보험 사업주 부담, 장부 의무 판정, 휴일 반영 신고 달력(.ics) | [열기](https://ilsangtool.github.io/tools/tax-calc/) |
 | 대출 상환·DSR 계산기 | 여러 대출 상환표 합산·대출별 보기(원리금균등·원금균등·체증식·만기일시), 스트레스 DSR을 반영한 내 DSR·추가 대출 가능 금액·필요 연봉 | [열기](https://ilsangtool.github.io/tools/home-loan/) |
+/gift-tax/             증여세 계산기
+/inherit-tax/          상속세 계산기
+/transfer-tax/         양도소득세 계산기
+/acq-tax/              취득세 계산기
+/holding-tax/          재산세·종부세 계산기
+| 증여세 계산기 | 배우자 6억·자녀 5천만 원 공제, 10년 합산, 혼인·출산 1억 원 공제, 손자녀 할증까지 반영해 내야 할 증여세를 계산. | [열기](https://ilsangtool.github.io/tools/gift-tax/) |
+| 상속세 계산기 | 일괄공제 5억 원, 배우자 상속공제, 금융재산·동거주택 공제, 사전 증여 합산까지 반영해 상속세를 계산. | [열기](https://ilsangtool.github.io/tools/inherit-tax/) |
+| 양도소득세 계산기 | 1세대 1주택 비과세·12억 원 초과 과세, 장기보유특별공제, 단기 세율, 2026년 5월 부활한 다주택 중과까지 반영. | [열기](https://ilsangtool.github.io/tools/transfer-tax/) |
+| 취득세 계산기 | 매매·증여·상속별 세율, 다주택 8%·12% 중과, 생애최초 감면, 지방교육세·농어촌특별세까지 합계를 계산. | [열기](https://ilsangtool.github.io/tools/acq-tax/) |
+| 재산세·종부세 계산기 | 공시가격만 넣으면 재산세(1주택 특례)와 종합부동산세(공제·세액공제·농특세)를 한 번에. | [열기](https://ilsangtool.github.io/tools/holding-tax/) |
 | 증명사진 규격 자르기 | 여권·반명함·비자 규격으로 자르고 편의점에서 뽑는 4×6 인화용 판까지 만듭니다. | [열기](https://ilsangtool.github.io/tools/id-photo/) |
 
 ## 구조
