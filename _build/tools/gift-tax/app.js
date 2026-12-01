@@ -1,27 +1,43 @@
 /* ===== 증여세 계산기 ===== */
 const G = () => ruleAt(RULES.giftTax, ymd(today()));
-const REL = { spouse: '배우자', lineal: '직계존속 → 성인 자녀', linealMinor: '직계존속 → 미성년 자녀', ascend: '직계비속 → 부모', relative: '그 밖의 친족', other: '친족 아닌 사람' };
-// 주는 사람 + 받는 사람 → 증여재산 공제 구분
+// 주는 사람 → 고를 수 있는 받는 사람과 공제 구분 (lin: 직계비속이 받음 → 나이에 따라 공제가 다름)
+const PAIRS = {
+  parent: [['child', '아들·딸', 'lin'], ['childInlaw', '사위·며느리', 'relative']],
+  grand: [['grandchild', '손자·손녀 (외손 포함)', 'lin'], ['grandInlaw', '손자사위·손자며느리', 'relative']],
+  spouse: [['spouse', '아내·남편', 'spouse']],
+  child: [['parent', '아버지·어머니', 'ascend']],
+  grandchild: [['grandparent', '할아버지·할머니', 'ascend']],
+  inlaw: [['childInlaw', '사위·며느리', 'relative']],
+  sibling: [['sibling', '형제자매', 'relative']],
+  relative: [['kin', '조카·사촌 등 친척', 'relative']],
+  other: [['other', '그 밖의 사람', 'other']]
+};
+const pair = () => (PAIRS[$('#giver').value] || []).find(p => p[0] === $('#taker').value);
 function relOf(){
-  const g = $('#giver').value, t = $('#taker').value;
-  if (!g) return '';
-  if (g === 'parent' || g === 'grand') return t === 'minor' ? 'linealMinor' : t ? 'lineal' : '';
-  return { spouse: 'spouse', child: 'ascend', grandchild: 'ascend', relative: 'relative', other: 'other' }[g];
+  const p = pair(); if (!p) return '';
+  if (p[2] !== 'lin') return p[2];
+  const a = $('#age').value; return a === 'minor' ? 'linealMinor' : a ? 'lineal' : '';
 }
-const skipGen = () => $('#giver').value === 'grand' && !$('#parentDead').checked;
+const skipGen = () => $('#giver').value === 'grand' && $('#taker').value === 'grandchild' && !$('#parentDead').checked;
+$('#giver').addEventListener('change', () => {
+  const L = PAIRS[$('#giver').value] || [], t = $('#taker');
+  t.disabled = !L.length;
+  t.innerHTML = (L.length > 1 ? '<option value="" selected disabled>선택하세요</option>' : '') + L.map(([v, n]) => `<option value="${v}">${n}</option>`).join('');
+}, true); // 받는 사람 목록을 먼저 채운 뒤 공통 처리(onChange)가 돌게 함
 tkInit({
   onChange(){
-    const g = $('#giver').value, lin = g === 'parent' || g === 'grand';
-    show('#linealBox', lin); show('#skipBox', g === 'grand');
-    if (!lin) $('#marriage').checked = false;
-    if (g !== 'grand') $('#parentDead').checked = false;
+    const p = pair(), lin = !!p && p[2] === 'lin';
+    show('#ageBox', lin); show('#linealBox', lin); show('#skipBox', lin && $('#giver').value === 'grand');
+    if (!lin) { $('#marriage').checked = false; $('#age').value = ''; }
+    if ($('#skipBox').classList.contains('hidden')) $('#parentDead').checked = false;
     const r = relOf(), d = r && G().deduct[r];
-    $('#relHint').textContent = !r ? '' : r === 'other' ? '친족이 아닌 사람에게 받으면 증여재산 공제가 없습니다.' :
-      `공제 한도: 10년 동안 ${wk(d)}${r === 'ascend' ? ' (자녀·손자녀가 부모·조부모에게 줄 때)' : ''}${g === 'grand' ? ' · 손자녀에게 바로 주면 세금 30% 할증' : ''}`;
+    $('#relHint').textContent = !p ? '' : lin && !r ? '받는 사람이 성인인지 미성년자인지에 따라 공제가 다릅니다 (성인 5천만 원, 미성년 2천만 원).' :
+      r === 'other' ? '친척이 아닌 사람에게 받으면 증여재산 공제가 없습니다.' :
+      `공제 한도: 10년 동안 ${wk(d)}${r === 'relative' ? ' (6촌 이내 혈족·4촌 이내 인척)' : ''}${skipGen() ? ' · 손자녀에게 바로 주면 세금 30% 할증' : ''}`;
   },
   required(){
-    const g = $('#giver').value, lin = g === 'parent' || g === 'grand';
-    return [!g && ['giver', '주는 사람'], !$('#taker').value && ['taker', '받는 사람'], !mv('amount') && ['amount', '받는 재산']];
+    const p = pair();
+    return [!$('#giver').value && ['giver', '주는 사람'], !$('#taker').value && ['taker', '받는 사람'], p && p[2] === 'lin' && !$('#age').value && ['age', '받는 사람 나이'], !mv('amount') && ['amount', '받는 재산']];
   },
   onCalc(){
     const g = G(), rel = relOf(), lin = rel === 'lineal' || rel === 'linealMinor';
@@ -50,7 +66,7 @@ tkInit({
       debt && ['떠안는 빚 빼기', '−' + fmt(debt) + '원', 'sub', '이 부분은 주는 사람에게 양도소득세가 나올 수 있습니다'],
       prior && ['10년 안에 같은 사람에게 받은 증여 더하기', '+' + fmt(prior) + '원', 'sub'],
       ['증여세 과세가액', fmt(value) + '원', 'sum'],
-      ['증여재산 공제 (' + REL[rel] + ')', '−' + fmt(deduct) + '원', 'sub', `10년 한도 ${wk(limit)}${used ? ` 중 다른 증여에 ${wk(used)} 사용` : ''}`],
+      ['증여재산 공제 (' + $('#giver').selectedOptions[0].text.split(' (')[0] + ' → ' + $('#taker').selectedOptions[0].text.split(' (')[0] + ($('#age').value ? ($('#age').value === 'minor' ? ', 미성년' : ', 성인') : '') + ')', '−' + fmt(deduct) + '원', 'sub', `10년 한도 ${wk(limit)}${used ? ` 중 다른 증여에 ${wk(used)} 사용` : ''}`],
       mb && ['혼인·출산 증여 공제', '−' + fmt(mb) + '원', 'sub', '평생 1억 원 한도'],
       ['과세표준', fmt(base) + '원', 'sum', small ? '50만 원 미만이라 세금을 매기지 않습니다' : '천 원 미만 버림'],
       ['산출세액', fmt(calc) + '원', '', base ? `${pctS(marginal)} 구간 · 누진 계산` : ''],

@@ -2,24 +2,24 @@
     <section class="card">
       <h2>누가 누구에게 주나요?</h2>
       <div class="row">
-        <div><label class="f" for="giver">주는 사람 <small>(받는 사람에게 누구인가요?)</small></label>
+        <div><label class="f" for="giver">주는 사람</label>
           <select id="giver">
             <option value="" selected disabled>선택하세요</option>
-            <option value="spouse">배우자</option>
-            <option value="parent">부모 (아버지·어머니)</option>
-            <option value="grand">조부모·외조부모</option>
-            <option value="child">자녀</option>
-            <option value="grandchild">손자녀</option>
-            <option value="relative">그 밖의 친족 (형제자매·삼촌·고모·사촌·사위·며느리 등)</option>
-            <option value="other">친족이 아닌 사람</option>
+            <option value="parent">아버지·어머니 (계부·계모 포함)</option>
+            <option value="grand">할아버지·할머니 (외가 포함)</option>
+            <option value="spouse">남편·아내</option>
+            <option value="child">아들·딸</option>
+            <option value="grandchild">손자·손녀</option>
+            <option value="inlaw">시부모·장인·장모</option>
+            <option value="sibling">형제자매</option>
+            <option value="relative">그 밖의 친척 (삼촌·이모·고모·사촌 등)</option>
+            <option value="other">친척이 아닌 사람</option>
           </select></div>
         <div><label class="f" for="taker">받는 사람</label>
-          <select id="taker">
-            <option value="" selected disabled>선택하세요</option>
-            <option value="adult">성인 (만 19세 이상)</option>
-            <option value="minor">미성년자 (만 19세 미만)</option>
-          </select></div>
+          <select id="taker" disabled><option value="" selected disabled>주는 사람을 먼저 고르세요</option></select></div>
       </div>
+      <div id="ageBox" class="hidden"><label class="f" for="age">받는 사람 나이</label>
+        <select id="age"><option value="" selected disabled>선택하세요</option><option value="adult">성인 (만 19세 이상)</option><option value="minor">미성년자 (만 19세 미만)</option></select></div>
       <p class="hint" id="relHint"></p>
       <div id="linealBox" class="hidden">
         <label class="chk hidden" id="skipBox"><input type="checkbox" id="parentDead"><span>받는 사람의 부모(주는 분의 자녀)가 이미 돌아가심 (이 경우 할증 없음)</span></label>
