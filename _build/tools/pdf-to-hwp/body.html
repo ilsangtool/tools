@@ -7,6 +7,7 @@
     <button type="button" class="on" data-tab="convert">파일로 변환</button>
     <button type="button" data-tab="split">PDF 나누기</button>
     <button type="button" data-tab="merge">PDF 합치기</button>
+    <button type="button" data-tab="edit">PDF 편집</button>
   </div>
 <div data-pane="convert">
 
@@ -180,6 +181,60 @@
     <h2><span class="num">2</span>결과</h2>
     <ul class="flist" id="mResult"></ul>
   </section>
+</div>
+<div data-pane="edit" class="hidden">
+  <section class="card">
+    <label class="drop" id="eDrop" tabindex="0">
+      <input type="file" id="eFile" accept="application/pdf,.pdf">
+      <b>편집할 PDF를 끌어 놓거나 눌러서 고르세요</b>
+      <span>쪽 회전·순서 바꾸기·삭제 · 글자 넣기 · 가리기 · 형광펜 · 도장·서명</span>
+    </label>
+  </section>
+  <section class="card hidden" id="eCard">
+    <h2><span class="num">1</span>쪽 정리 <small class="sub" id="eInfo"></small></h2>
+    <p class="hint" style="margin:4px 0 8px">쪽마다 아래 버튼으로 돌리고, 옮기고, 지웁니다. <b>「내용 편집」</b>을 누르면 그 쪽에 글자·가리기·형광펜·도장을 넣을 수 있습니다.</p>
+    <div class="actions" style="margin-top:0"><button type="button" class="ghost sm" id="eRotAllL">⟲ 모두 왼쪽으로</button><button type="button" class="ghost sm" id="eRotAllR">⟳ 모두 오른쪽으로</button><button type="button" class="ghost sm" id="eUndoDel">지운 쪽 되살리기</button></div>
+    <ol class="ethumbs" id="eThumbs"></ol>
+  </section>
+  <section class="card hidden" id="eEditor">
+    <h2><span class="num">2</span>내용 편집 <small class="sub" id="ePageNo"></small></h2>
+    <div class="etools" id="eTools" role="toolbar" aria-label="편집 도구">
+      <button type="button" data-tool="move" class="on">↖ 선택·이동</button>
+      <button type="button" data-tool="text">가 글자</button>
+      <button type="button" data-tool="white">▭ 가리기</button>
+      <button type="button" data-tool="mark">▮ 형광펜</button>
+      <button type="button" data-tool="image">🖼 도장·그림</button>
+      <button type="button" data-tool="sign">✎ 서명</button>
+    </div>
+    <div class="eopts" id="eTextOpts">
+      <input type="text" id="eText" placeholder="넣을 글자를 적고 쪽을 누르세요" aria-label="넣을 글자">
+      <select id="eSize" aria-label="글자 크기"><option value="9">9pt</option><option value="10">10pt</option><option value="11" selected>11pt</option><option value="12">12pt</option><option value="14">14pt</option><option value="16">16pt</option><option value="20">20pt</option><option value="28">28pt</option></select>
+      <select id="eColor" aria-label="글자 색"><option value="#111111" selected>검정</option><option value="#1f4fbf">파랑</option><option value="#c8102e">빨강</option></select>
+      <label class="chk" style="margin:0"><input type="checkbox" id="eBold"><span>굵게</span></label>
+    </div>
+    <p class="hint" id="eToolHint">상자를 끌어 옮기고, 오른쪽 아래 모서리를 끌어 크기를 바꿉니다. 고른 상자는 「선택한 것 지우기」로 뺍니다.</p>
+    <div class="estage-wrap"><div class="estage" id="eStage"><canvas id="eCanvas"></canvas><div class="elayer" id="eLayer"></div></div></div>
+    <div class="actions">
+      <button type="button" class="ghost" id="ePrev">◀ 앞 쪽</button><button type="button" class="ghost" id="eNext">다음 쪽 ▶</button>
+      <button type="button" class="ghost" id="eDelSel" disabled>선택한 것 지우기</button><button type="button" class="ghost" id="eClose">편집 닫기</button>
+    </div>
+    <input type="file" id="eImgFile" accept="image/png,image/jpeg,image/webp" class="hidden">
+  </section>
+  <section class="card hidden" id="eSave">
+    <h2><span class="num">3</span>저장</h2>
+    <label class="f" for="eName">저장할 이름</label><input type="text" id="eName">
+    <label class="chk"><input type="checkbox" id="eFlatten"><span><b>가린 곳의 원래 글자까지 완전히 지우기</b> — 가리기를 넣은 쪽은 이미지로 바뀌어 아래 글자를 복사·검색할 수 없게 됩니다 (개인정보를 지울 때 권장)</span></label>
+    <p class="hint" id="eSummary"></p>
+    <div class="actions"><button type="button" id="eGo">편집한 PDF 저장</button></div>
+    <p class="hint">넣은 글자는 한글이 깨지지 않도록 선명한 그림으로 들어갑니다. 원래 PDF의 글자를 직접 고치려면 「가리기」로 덮고 그 위에 「글자」를 넣으세요. 인쇄·편집을 막아 둔 PDF도 보안을 풀어 편집하니 권한이 있는 문서에만 쓰세요.</p>
+  </section>
+  <div class="pwask hidden" id="signAsk" role="dialog" aria-label="서명 그리기">
+    <div class="pwbox">
+      <p><b>서명을 그려 주세요</b></p>
+      <canvas id="signPad" width="600" height="240"></canvas>
+      <div class="actions"><button type="button" id="signOk">넣기</button><button type="button" class="ghost" id="signClear">다시 그리기</button><button type="button" class="ghost" id="signNo">취소</button></div>
+    </div>
+  </div>
 </div>
   <div class="pwask hidden" id="pwAsk" role="dialog" aria-label="PDF 암호 입력">
     <div class="pwbox">

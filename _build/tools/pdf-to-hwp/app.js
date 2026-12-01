@@ -464,3 +464,255 @@ $('#mFile').addEventListener('change', e => { mAdd(e.target.files); e.target.val
   el.addEventListener('drop', e => fn(e.dataTransfer.files));
   el.addEventListener('keydown', e => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); $('#' + inp).click(); } });
 });
+
+/* =========================================================
+   PDF 편집: 쪽 회전·순서·삭제 + 글자·가리기·형광펜·도장·서명 (이 기기 안에서)
+   넣은 것의 위치는 PDF 좌표로 기억 → 쪽을 돌려도 종이에 붙은 것처럼 함께 돈다
+   ========================================================= */
+const E = { doc: null, js: null, name: '', pages: [], cur: -1, tool: 'move', sel: null, view: null, deleted: [] };
+const effRot = p => (p.orig + p.rot) % 360;
+const FONT = '"Malgun Gothic","Apple SD Gothic Neo","Noto Sans KR",sans-serif';
+async function eOpen(f){
+  if (!f) return; if (!isPdf(f)) { toast('PDF 파일만 넣을 수 있습니다'); return; }
+  $('#eCard').classList.remove('hidden'); $('#eEditor').classList.add('hidden'); $('#eSave').classList.add('hidden');
+  $('#eInfo').textContent = '불러오는 중…'; $('#eThumbs').innerHTML = '';
+  try {
+    E.doc = await loadForEdit(f);
+    const lib = await loadPdfjs(), bytes = await E.doc.save();
+    if (E.js) E.js.destroy();
+    E.js = await lib.getDocument({ data: bytes, cMapUrl: VENDOR + 'pdfjs/cmaps/', cMapPacked: true, standardFontDataUrl: VENDOR + 'pdfjs/standard_fonts/', isEvalSupported: false }).promise;
+    E.name = f.name.replace(/\.pdf$/i, ''); $('#eName').value = E.name + '_편집';
+    E.pages = E.doc.getPages().map((pg, i) => ({ id: i, src: i, orig: (pg.getRotation().angle % 360 + 360) % 360, rot: 0, del: false, ov: [] }));
+    $('#eInfo').textContent = `${f.name} · ${E.pages.length}쪽` + (E.doc.unlocked ? ' · 보안을 풀었습니다' : '');
+    eThumbs(); $('#eSave').classList.remove('hidden'); eSummary();
+  } catch (e) { E.doc = null; $('#eInfo').textContent = e.message || String(e); }
+}
+/* ---- 쪽 목록 (작은 그림은 화면에 보일 때 그림) ---- */
+let eIO = null, eQueue = Promise.resolve();
+function eThumbs(){
+  if (eIO) eIO.disconnect();
+  eIO = new IntersectionObserver(es => es.forEach(en => { if (en.isIntersecting) { eIO.unobserve(en.target); eDrawThumb(en.target); } }), { rootMargin: '300px' });
+  const live = E.pages.filter(p => !p.del);
+  $('#eThumbs').innerHTML = E.pages.map((p, i) => {
+    const n = live.indexOf(p) + 1;
+    return `<li data-i="${i}" class="${p.del ? 'del' : ''}"><div class="tw"><canvas></canvas>${p.ov.length ? `<span class="badge">편집 ${p.ov.length}</span>` : ''}</div>
+      <div class="pn"><b>${p.del ? '지움' : n + '쪽'}</b><span>원본 ${p.src + 1}쪽${p.rot ? ` · ${p.rot}° 돌림` : ''}</span></div>
+      <div class="eb"><button type="button" data-a="l" title="왼쪽으로 돌리기" aria-label="왼쪽으로 돌리기"${p.del ? ' disabled' : ''}>⟲</button><button type="button" data-a="r" title="오른쪽으로 돌리기" aria-label="오른쪽으로 돌리기"${p.del ? ' disabled' : ''}>⟳</button><button type="button" data-a="up" title="앞으로" aria-label="앞으로 옮기기"${i === 0 ? ' disabled' : ''}>◀</button><button type="button" data-a="dn" title="뒤로" aria-label="뒤로 옮기기"${i === E.pages.length - 1 ? ' disabled' : ''}>▶</button><button type="button" data-a="del" title="${p.del ? '되살리기' : '지우기'}" aria-label="${p.del ? '되살리기' : '지우기'}">${p.del ? '↺' : '🗑'}</button></div>
+      <button type="button" class="ghost ed" data-a="edit"${p.del ? ' disabled' : ''}>내용 편집</button></li>`;
+  }).join('');
+  $$('#eThumbs li').forEach(li => eIO.observe(li));
+}
+function eDrawThumb(li){
+  const p = E.pages[+li.dataset.i]; if (!p) return;
+  eQueue = eQueue.then(async () => {
+    const pg = await E.js.getPage(p.src + 1), v1 = pg.getViewport({ scale: 1, rotation: effRot(p) });
+    const sc = Math.min(150 / v1.width, 170 / v1.height) * Math.min(2, window.devicePixelRatio || 1), vp = pg.getViewport({ scale: sc, rotation: effRot(p) });
+    const c = li.querySelector('canvas'); c.width = vp.width; c.height = vp.height; c.style.width = vp.width / Math.min(2, window.devicePixelRatio || 1) + 'px';
+    await pg.render({ canvasContext: c.getContext('2d'), viewport: vp }).promise;
+    const ctx = c.getContext('2d'); for (const o of p.ov) { if (o.src) eImgCache[o.src].done = await (eImgCache[o.src] || eImg(o.src)); eDrawOv(ctx, o, vp, p); } // 넣은 것도 작은 그림에 보이게
+  }).catch(e => console.error(e));
+}
+$('#eThumbs').addEventListener('click', e => {
+  const b = e.target.closest('button'); if (!b) return;
+  const i = +b.closest('li').dataset.i, p = E.pages[i], a = b.dataset.a;
+  if (a === 'l' || a === 'r') { p.rot = (p.rot + (a === 'r' ? 90 : 270)) % 360; eRedrawOne(i); if (E.cur === i) eEdit(i); }
+  else if (a === 'up' || a === 'dn') { const j = a === 'up' ? i - 1 : i + 1; [E.pages[i], E.pages[j]] = [E.pages[j], E.pages[i]]; if (E.cur === i) E.cur = j; else if (E.cur === j) E.cur = i; eThumbs(); }
+  else if (a === 'del') { p.del = !p.del; if (p.del && E.cur === i) eCloseEditor(); eThumbs(); }
+  else if (a === 'edit') { eEdit(i); $('#eEditor').scrollIntoView({ behavior: 'smooth', block: 'start' }); }
+  eSummary();
+});
+function eRedrawOne(i){ const li = $(`#eThumbs li[data-i="${i}"]`); if (!li) return eThumbs(); const live = E.pages.filter(p => !p.del), p = E.pages[i];
+  li.querySelector('.pn span').textContent = `원본 ${p.src + 1}쪽${p.rot ? ` · ${p.rot}° 돌림` : ''}`; const bd = li.querySelector('.badge');
+  if (p.ov.length) { if (bd) bd.textContent = '편집 ' + p.ov.length; else li.querySelector('.tw').insertAdjacentHTML('beforeend', `<span class="badge">편집 ${p.ov.length}</span>`); } else if (bd) bd.remove();
+  eDrawThumb(li); }
+$('#eRotAllL').onclick = () => { E.pages.forEach(p => { if (!p.del) p.rot = (p.rot + 270) % 360; }); eThumbs(); if (E.cur >= 0) eEdit(E.cur); eSummary(); };
+$('#eRotAllR').onclick = () => { E.pages.forEach(p => { if (!p.del) p.rot = (p.rot + 90) % 360; }); eThumbs(); if (E.cur >= 0) eEdit(E.cur); eSummary(); };
+$('#eUndoDel').onclick = () => { const n = E.pages.filter(p => p.del).length; if (!n) { toast('지운 쪽이 없습니다'); return; } E.pages.forEach(p => p.del = false); eThumbs(); eSummary(); toast(`${n}쪽을 되살렸습니다`); };
+function eSummary(){
+  const live = E.pages.filter(p => !p.del), rot = live.filter(p => p.rot).length, ed = live.filter(p => p.ov.length).length, moved = live.some((p, i) => p.src !== i);
+  $('#eSummary').textContent = `${E.pages.length}쪽 → ${live.length}쪽으로 저장` + [E.pages.length - live.length ? ` · 지운 쪽 ${E.pages.length - live.length}` : '', rot ? ` · 돌린 쪽 ${rot}` : '', moved ? ' · 순서 바뀜' : '', ed ? ` · 내용 편집 ${ed}쪽` : ''].join('');
+  $('#eGo').disabled = !live.length;
+}
+
+/* ---- 넣은 것 그리기 (작은 그림·완전 지우기 저장에 공통) ---- */
+const eImgCache = {};
+const eImg = src => eImgCache[src] || (eImgCache[src] = new Promise(ok => { const im = new Image(); im.onload = () => ok(im); im.src = src; }));
+function eRectV(o, vp){ const r = vp.convertToViewportRectangle(o.r); return [Math.min(r[0], r[2]), Math.min(r[1], r[3]), Math.abs(r[2] - r[0]), Math.abs(r[3] - r[1])]; }
+function eDrawOv(ctx, o, vp, p){
+  const [x, y, w, h] = eRectV(o, vp);
+  if (o.t === 'white') { ctx.fillStyle = '#fff'; ctx.fillRect(x, y, w, h); return; }
+  if (o.t === 'mark') { ctx.save(); ctx.globalCompositeOperation = 'multiply'; ctx.fillStyle = 'rgba(255,226,0,.38)'; ctx.fillRect(x, y, w, h); ctx.restore(); return; }
+  const im = eImgCache[o.src] && eImgCache[o.src].done; if (!im) { eImg(o.src).then(i => { eImgCache[o.src].done = i; }); return; }
+  const turn = ((vp.rotation - o.rot) % 360 + 360) % 360, sw = turn % 180 ? h : w, sh = turn % 180 ? w : h;
+  ctx.save(); ctx.translate(x + w / 2, y + h / 2); ctx.rotate(turn * Math.PI / 180); ctx.drawImage(im, -sw / 2, -sh / 2, sw, sh); ctx.restore();
+}
+
+/* ---- 내용 편집 화면 ---- */
+async function eEdit(i){
+  E.cur = i; E.sel = null; const p = E.pages[i];
+  $('#eEditor').classList.remove('hidden');
+  const live = E.pages.filter(x => !x.del); $('#ePageNo').textContent = `${live.indexOf(p) + 1}쪽 / ${live.length}쪽`;
+  $('#ePrev').disabled = !E.pages.slice(0, i).some(x => !x.del); $('#eNext').disabled = !E.pages.slice(i + 1).some(x => !x.del);
+  const pg = await E.js.getPage(p.src + 1), v1 = pg.getViewport({ scale: 1, rotation: effRot(p) });
+  const wrapW = Math.max(260, $('.estage-wrap').clientWidth - 24), sc = Math.min(1.8, wrapW / v1.width), dpr = Math.min(2, window.devicePixelRatio || 1);
+  E.view = pg.getViewport({ scale: sc, rotation: effRot(p) });
+  const big = pg.getViewport({ scale: sc * dpr, rotation: effRot(p) }), c = $('#eCanvas');
+  c.width = big.width; c.height = big.height; c.style.width = E.view.width + 'px'; c.style.height = E.view.height + 'px';
+  $('#eStage').style.width = E.view.width + 'px'; $('#eStage').style.height = E.view.height + 'px';
+  await pg.render({ canvasContext: c.getContext('2d'), viewport: big }).promise;
+  for (const o of p.ov) if (o.src) eImgCache[o.src] = eImgCache[o.src] || eImg(o.src);
+  eLayer();
+}
+function eCloseEditor(){ E.cur = -1; E.sel = null; $('#eEditor').classList.add('hidden'); }
+function eLayer(){
+  const p = E.pages[E.cur]; if (!p) return;
+  const L = $('#eLayer'); L.className = 'elayer tool-' + E.tool;
+  L.innerHTML = p.ov.map((o, k) => {
+    const [x, y, w, h] = eRectV(o, E.view);
+    let inner = '';
+    if (o.src) { const turn = ((E.view.rotation - o.rot) % 360 + 360) % 360, sw = turn % 180 ? h : w, sh = turn % 180 ? w : h;
+      inner = `<img src="${o.src}" alt="" style="position:absolute;left:${(w - sw) / 2}px;top:${(h - sh) / 2}px;width:${sw}px;height:${sh}px;transform:rotate(${turn}deg)">`; }
+    return `<div class="eo ${o.kind || o.t}${E.sel === k ? ' sel' : ''}" data-k="${k}" style="left:${x}px;top:${y}px;width:${w}px;height:${h}px">${inner}<span class="h"></span></div>`;
+  }).join('');
+  $('#eDelSel').disabled = E.sel == null;
+}
+const eToPdf = (x, y, w, h) => { const a = E.view.convertToPdfPoint(x, y), b = E.view.convertToPdfPoint(x + w, y + h); return [Math.min(a[0], b[0]), Math.min(a[1], b[1]), Math.max(a[0], b[0]), Math.max(a[1], b[1])]; };
+function eAdd(o){ const p = E.pages[E.cur]; p.ov.push(o); E.sel = p.ov.length - 1; eLayer(); eRedrawOne(E.cur); eSummary(); }
+// 글자는 한글이 깨지지 않게 고해상도 그림으로 만든다 (1pt = 4px)
+function eTextImg(text, size, color, bold){
+  const k = 4, c = document.createElement('canvas'), ctx = c.getContext('2d'), font = `${bold ? 700 : 400} ${size * k}px ${FONT}`;
+  ctx.font = font; const lines = String(text).split('\n'), w = Math.ceil(Math.max(...lines.map(l => ctx.measureText(l).width)) + size * k * 0.2), lh = size * k * 1.25;
+  c.width = Math.max(4, w); c.height = Math.ceil(lh * lines.length);
+  ctx.font = font; ctx.fillStyle = color; ctx.textBaseline = 'top'; lines.forEach((l, i) => ctx.fillText(l, size * k * 0.1, i * lh + size * k * 0.1));
+  return { src: c.toDataURL('image/png'), wPt: c.width / k, hPt: c.height / k };
+}
+function eTextOv(x, y, props, old){
+  const t = eTextImg(props.text, props.size, props.color, props.bold), s = E.view.scale;
+  const p = E.pages[E.cur], rot = old ? old.rot : effRot(p);
+  const turn = ((E.view.rotation - rot) % 360 + 360) % 360, w = (turn % 180 ? t.hPt : t.wPt) * s, h = (turn % 180 ? t.wPt : t.hPt) * s;
+  eImgCache[t.src] = eImg(t.src);
+  return { t: 'img', kind: 'text', src: t.src, rot, r: eToPdf(x, y, w, h), text: props.text, size: props.size, color: props.color, bold: props.bold };
+}
+const eProps = () => ({ text: $('#eText').value, size: +$('#eSize').value, color: $('#eColor').value, bold: $('#eBold').checked });
+// 고른 글자 상자는 위 칸을 바꾸면 바로 고쳐짐
+['eText', 'eSize', 'eColor', 'eBold'].forEach(id => $('#' + id).addEventListener(id === 'eText' ? 'input' : 'change', () => {
+  const p = E.pages[E.cur], o = p && E.sel != null && p.ov[E.sel]; if (!o || o.kind !== 'text' || !$('#eText').value.trim()) return;
+  const [x, y] = eRectV(o, E.view); p.ov[E.sel] = eTextOv(x, y, eProps(), o); eLayer(); eRedrawOne(E.cur);
+}));
+const TOOL_HINT = { move: '상자를 끌어 옮기고, 오른쪽 아래 동그라미를 끌어 크기를 바꿉니다. 글자 상자를 고르면 위 칸에서 내용·크기·색을 고칠 수 있습니다.', text: '위 칸에 글자를 적고, 넣을 곳을 누르세요.', white: '가릴 곳을 끌어서 흰 상자로 덮으세요. 그 위에 「글자」를 넣으면 내용을 고친 것처럼 보입니다.', mark: '강조할 곳을 끌어서 칠하세요.', image: '넣을 곳을 누른 뒤 도장·서명 그림 파일(PNG·JPG)을 고르세요. 배경이 투명한 PNG가 가장 깔끔합니다.', sign: '넣을 곳을 누르면 서명을 그리는 창이 열립니다.' };
+$('#eTools').addEventListener('click', e => {
+  const b = e.target.closest('button'); if (!b) return;
+  E.tool = b.dataset.tool; $$('#eTools button').forEach(x => x.classList.toggle('on', x === b));
+  $('#eTextOpts').style.opacity = E.tool === 'text' || E.tool === 'move' ? '' : '.5'; // 숨기면 쪽 그림이 위로 밀려 누를 곳이 어긋나므로 흐리게만 $('#eToolHint').textContent = TOOL_HINT[E.tool]; eLayer();
+  if (E.tool === 'text') $('#eText').focus();
+});
+// 끌기: 새 상자 그리기 / 옮기기 / 크기 바꾸기
+let eDrag = null, ePlaceAt = null;
+const ePt = e => { const r = $('#eStage').getBoundingClientRect(); return [Math.max(0, Math.min(r.width, e.clientX - r.left)), Math.max(0, Math.min(r.height, e.clientY - r.top))]; };
+$('#eLayer').addEventListener('pointerdown', e => {
+  if (E.cur < 0) return; const [px, py] = ePt(e), box = e.target.closest('.eo'), p = E.pages[E.cur];
+  if (box && E.tool === 'move' || box && e.target.classList.contains('h')) {
+    const k = +box.dataset.k, o = p.ov[k]; E.sel = k;
+    if (o.kind === 'text') { $('#eText').value = o.text; $('#eSize').value = o.size; $('#eColor').value = o.color; $('#eBold').checked = o.bold; }
+    const [x, y, w, h] = eRectV(o, E.view);
+    eDrag = { mode: e.target.classList.contains('h') ? 'size' : 'move', k, sx: px, sy: py, x, y, w, h, keep: !!o.src };
+    eLayer(); $('#eLayer').setPointerCapture(e.pointerId); e.preventDefault(); return;
+  }
+  if (E.tool === 'move') { E.sel = null; eLayer(); return; }
+  if (E.tool === 'white' || E.tool === 'mark') { eDrag = { mode: 'new', sx: px, sy: py }; const d = document.createElement('div'); d.className = 'eo ' + E.tool; d.id = 'eNew'; $('#eLayer').appendChild(d); $('#eLayer').setPointerCapture(e.pointerId); e.preventDefault(); return; }
+  if (E.tool === 'text') { const pr = eProps(); if (!pr.text.trim()) { toast('넣을 글자를 먼저 적어 주세요'); $('#eText').focus(); return; } eAdd(eTextOv(px, py, pr)); return; }
+  if (E.tool === 'image') { ePlaceAt = [px, py]; $('#eImgFile').click(); return; }
+  if (E.tool === 'sign') { ePlaceAt = [px, py]; signOpen(); }
+});
+$('#eLayer').addEventListener('pointermove', e => {
+  if (!eDrag) return; const [px, py] = ePt(e), dx = px - eDrag.sx, dy = py - eDrag.sy;
+  if (eDrag.mode === 'new') { const d = $('#eNew'); Object.assign(d.style, { left: Math.min(px, eDrag.sx) + 'px', top: Math.min(py, eDrag.sy) + 'px', width: Math.abs(dx) + 'px', height: Math.abs(dy) + 'px' }); return; }
+  const el = $(`#eLayer .eo[data-k="${eDrag.k}"]`); if (!el) return;
+  if (eDrag.mode === 'move') { el.style.left = eDrag.x + dx + 'px'; el.style.top = eDrag.y + dy + 'px'; }
+  else { let w = Math.max(12, eDrag.w + dx), h = Math.max(8, eDrag.h + dy); if (eDrag.keep) h = w * eDrag.h / eDrag.w; el.style.width = w + 'px'; el.style.height = h + 'px';
+    const im = el.querySelector('img'); if (im) { const o = E.pages[E.cur].ov[eDrag.k], turn = ((E.view.rotation - o.rot) % 360 + 360) % 360, sw = turn % 180 ? h : w, sh = turn % 180 ? w : h; Object.assign(im.style, { left: (w - sw) / 2 + 'px', top: (h - sh) / 2 + 'px', width: sw + 'px', height: sh + 'px' }); } }
+});
+$('#eLayer').addEventListener('pointerup', e => {
+  if (!eDrag) return; const [px, py] = ePt(e), d = eDrag; eDrag = null; const p = E.pages[E.cur];
+  if (d.mode === 'new') { $('#eNew') && $('#eNew').remove(); const w = Math.abs(px - d.sx), h = Math.abs(py - d.sy); if (w < 4 || h < 4) return; eAdd({ t: E.tool, r: eToPdf(Math.min(px, d.sx), Math.min(py, d.sy), w, h) }); return; }
+  const el = $(`#eLayer .eo[data-k="${d.k}"]`); p.ov[d.k].r = eToPdf(parseFloat(el.style.left), parseFloat(el.style.top), parseFloat(el.style.width), parseFloat(el.style.height));
+  eLayer(); eRedrawOne(E.cur);
+});
+function eDelSel(){ const p = E.pages[E.cur]; if (!p || E.sel == null) return; p.ov.splice(E.sel, 1); E.sel = null; eLayer(); eRedrawOne(E.cur); eSummary(); }
+$('#eDelSel').onclick = eDelSel;
+document.addEventListener('keydown', e => { if ((e.key === 'Delete' || e.key === 'Backspace') && E.sel != null && !$('#eEditor').classList.contains('hidden') && !/INPUT|TEXTAREA|SELECT/.test(document.activeElement.tagName)) { e.preventDefault(); eDelSel(); } });
+$('#ePrev').onclick = () => { for (let i = E.cur - 1; i >= 0; i--) if (!E.pages[i].del) return eEdit(i); };
+$('#eNext').onclick = () => { for (let i = E.cur + 1; i < E.pages.length; i++) if (!E.pages[i].del) return eEdit(i); };
+$('#eClose').onclick = () => { eCloseEditor(); $('#eCard').scrollIntoView({ behavior: 'smooth', block: 'start' }); };
+// 그림(도장) 넣기: PNG로 바꿔 크기를 줄여 둔다
+function ePlaceImg(src, ratioW){
+  const [px, py] = ePlaceAt || [E.view.width / 2, E.view.height / 2]; ePlaceAt = null;
+  eImg(src).then(im => { const w = E.view.width * ratioW, h = w * im.height / im.width;
+    eAdd({ t: 'img', kind: 'image', src, rot: effRot(E.pages[E.cur]), r: eToPdf(Math.max(0, px - w / 2), Math.max(0, py - h / 2), w, h) }); });
+}
+$('#eImgFile').addEventListener('change', async e => {
+  const f = e.target.files[0]; e.target.value = ''; if (!f) return;
+  const url = URL.createObjectURL(f), im = await eImg(url), k = Math.min(1, 1200 / Math.max(im.width, im.height)), c = document.createElement('canvas');
+  c.width = Math.round(im.width * k); c.height = Math.round(im.height * k); c.getContext('2d').drawImage(im, 0, 0, c.width, c.height); URL.revokeObjectURL(url); delete eImgCache[url];
+  const src = c.toDataURL('image/png'); eImgCache[src] = Promise.resolve(c); ePlaceImg(src, 0.22);
+});
+/* 서명 그리기 */
+const pad = $('#signPad'), pctx = pad.getContext('2d'); let pDown = false, pInk = false;
+function signOpen(){ pctx.clearRect(0, 0, pad.width, pad.height); pInk = false; $('#signAsk').classList.remove('hidden'); }
+const padPt = e => { const r = pad.getBoundingClientRect(); return [(e.clientX - r.left) * pad.width / r.width, (e.clientY - r.top) * pad.height / r.height]; };
+pad.addEventListener('pointerdown', e => { pDown = true; pad.setPointerCapture(e.pointerId); const [x, y] = padPt(e); pctx.beginPath(); pctx.moveTo(x, y); pctx.lineWidth = 5; pctx.lineCap = pctx.lineJoin = 'round'; pctx.strokeStyle = '#111'; });
+pad.addEventListener('pointermove', e => { if (!pDown) return; const [x, y] = padPt(e); pctx.lineTo(x, y); pctx.stroke(); pInk = true; });
+pad.addEventListener('pointerup', () => { pDown = false; });
+$('#signClear').onclick = () => { pctx.clearRect(0, 0, pad.width, pad.height); pInk = false; };
+$('#signNo').onclick = () => { $('#signAsk').classList.add('hidden'); ePlaceAt = null; };
+$('#signOk').onclick = () => {
+  if (!pInk) { toast('서명을 그려 주세요'); return; }
+  const d = pctx.getImageData(0, 0, pad.width, pad.height).data; let x0 = pad.width, y0 = pad.height, x1 = 0, y1 = 0;
+  for (let y = 0; y < pad.height; y++) for (let x = 0; x < pad.width; x++) if (d[(y * pad.width + x) * 4 + 3] > 10) { if (x < x0) x0 = x; if (x > x1) x1 = x; if (y < y0) y0 = y; if (y > y1) y1 = y; }
+  const m = 6, c = document.createElement('canvas'); c.width = x1 - x0 + m * 2; c.height = y1 - y0 + m * 2; c.getContext('2d').drawImage(pad, x0 - m, y0 - m, c.width, c.height, 0, 0, c.width, c.height);
+  $('#signAsk').classList.add('hidden'); const src = c.toDataURL('image/png'); eImgCache[src] = Promise.resolve(c); ePlaceImg(src, 0.25);
+};
+
+/* ---- 저장 ---- */
+$('#eGo').addEventListener('click', async () => {
+  const live = E.pages.filter(p => !p.del); if (!live.length) return;
+  const btn = $('#eGo'); btn.disabled = true; btn.textContent = '저장하는 중…';
+  try {
+    const L = await loadPdfLib(), { PDFDocument, degrees, rgb, BlendMode } = L, out = await PDFDocument.create();
+    const copied = await out.copyPages(E.doc, live.map(p => p.src)), emb = {}, flat = $('#eFlatten').checked;
+    const embed = async src => emb[src] || (emb[src] = out.embedPng(src));
+    for (let i = 0; i < live.length; i++) {
+      const p = live[i]; btn.textContent = `저장하는 중 ${i + 1}/${live.length}`;
+      if (flat && p.ov.some(o => o.t === 'white')) { // 가린 쪽을 그림으로 바꿔 원래 글자를 없앰
+        const pg = await E.js.getPage(p.src + 1), vp = pg.getViewport({ scale: 2.5, rotation: effRot(p) }), c = document.createElement('canvas');
+        c.width = vp.width; c.height = vp.height; const ctx = c.getContext('2d'); ctx.fillStyle = '#fff'; ctx.fillRect(0, 0, c.width, c.height);
+        await pg.render({ canvasContext: ctx, viewport: vp }).promise;
+        for (const o of p.ov) { if (o.src) eImgCache[o.src].done = await (eImgCache[o.src] || eImg(o.src)); eDrawOv(ctx, o, vp, p); }
+        const jpg = await out.embedJpg(c.toDataURL('image/jpeg', 0.92)), np = out.addPage([vp.width / 2.5, vp.height / 2.5]);
+        np.drawImage(jpg, { x: 0, y: 0, width: vp.width / 2.5, height: vp.height / 2.5 }); continue;
+      }
+      const cp = copied[i]; cp.setRotation(degrees(effRot(p)));
+      for (const o of p.ov) {
+        const [x0, y0, x1, y1] = o.r;
+        if (o.t === 'white') cp.drawRectangle({ x: x0, y: y0, width: x1 - x0, height: y1 - y0, color: rgb(1, 1, 1) });
+        else if (o.t === 'mark') cp.drawRectangle({ x: x0, y: y0, width: x1 - x0, height: y1 - y0, color: rgb(1, 0.886, 0), opacity: 0.38, blendMode: BlendMode.Multiply });
+        else { // 쪽 회전에 맞춰 그림을 세워 넣음 (pdf-lib 회전은 반시계, 기준점은 그림의 왼쪽 아래)
+          const im = await embed(o.src), r = o.rot, side = r % 180 === 0, w = side ? x1 - x0 : y1 - y0, h = side ? y1 - y0 : x1 - x0;
+          const [ax, ay] = r === 0 ? [x0, y0] : r === 90 ? [x1, y0] : r === 180 ? [x1, y1] : [x0, y1];
+          cp.drawImage(im, { x: ax, y: ay, width: w, height: h, rotate: degrees(r) });
+        }
+      }
+      out.addPage(cp);
+    }
+    const bytes = await out.save(), name = (val('eName') || E.name + '_편집').replace(/\.pdf$/i, '') + '.pdf';
+    download(new Blob([bytes], { type: 'application/pdf' }), name); toast(`${name} 저장 (${live.length}쪽 · ${mb(bytes.length)})`);
+  } catch (e) { console.error(e); toast('저장 중 문제가 생겼습니다: ' + (e.message || e)); }
+  btn.textContent = '편집한 PDF 저장'; btn.disabled = false;
+});
+$('#eFile').addEventListener('change', e => { eOpen(e.target.files[0]); e.target.value = ''; });
+(() => { const el = $('#eDrop');
+  ['dragenter', 'dragover'].forEach(ev => el.addEventListener(ev, e => { e.preventDefault(); el.classList.add('over'); }));
+  ['dragleave', 'drop'].forEach(ev => el.addEventListener(ev, e => { e.preventDefault(); el.classList.remove('over'); }));
+  el.addEventListener('drop', e => eOpen(e.dataTransfer.files[0]));
+  el.addEventListener('keydown', e => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); $('#eFile').click(); } });
+})();
