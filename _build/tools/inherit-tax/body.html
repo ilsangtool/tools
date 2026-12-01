@@ -1,6 +1,15 @@
   <div id="main">
     <section class="card">
-      <h2>① 남긴 재산과 빚</h2>
+      <h2>① 상속해 주는 사람 (돌아가신 분)</h2>
+      <div class="row">
+        <div><label class="f" for="resident">사는 곳</label><select id="resident"><option value="" selected disabled>선택하세요</option><option value="yes">국내 거주자 (국내에 주소·183일 이상 거소)</option><option value="no">비거주자 (해외 거주)</option></select></div>
+        <div><label class="f" for="death">돌아가신 날 <small>(선택 · 신고 기한 계산)</small></label><input type="date" id="death"></div>
+      </div>
+      <p class="hint" id="resHint"></p>
+    </section>
+
+    <section class="card">
+      <h2>② 남긴 재산과 빚</h2>
       <div class="row">
         <div><label class="f" for="assets">상속재산 총액 <small>(부동산·예금·주식·사망보험금 등 시가)</small></label><input type="text" id="assets" class="m" inputmode="numeric" placeholder="예: 1,500,000,000"><div class="kor" id="assetsKor"></div></div>
         <div><label class="f" for="fin">그중 금융재산 <small>(예금·주식·보험금)</small></label><input type="text" id="fin" class="m" inputmode="numeric" placeholder="없으면 비움"><div class="kor" id="finKor"></div></div>
@@ -17,8 +26,8 @@
       </div>
     </section>
 
-    <section class="card">
-      <h2>② 가족 (상속인)</h2>
+    <section class="card" id="heirCard">
+      <h2>③ 상속받는 사람 (가족)</h2>
       <div class="row">
         <div><label class="f" for="spouse">배우자</label><select id="spouse"><option value="" selected disabled>선택하세요</option><option value="yes">있음</option><option value="no">없음</option></select></div>
         <div><label class="f" for="kids">자녀 수</label><select id="kids"><option value="" selected disabled>선택하세요</option><option value="0">없음</option><option value="1">1명</option><option value="2">2명</option><option value="3">3명</option><option value="4">4명</option><option value="5">5명</option><option value="6">6명 이상</option></select></div>

@@ -2,9 +2,10 @@
     <section class="card">
       <h2>① 무엇을 팔았나요?</h2>
       <div class="row">
-        <div><label class="f" for="kind">파는 재산</label><select id="kind"><option value="" selected disabled>선택하세요</option><option value="house">주택 (아파트·빌라·단독)</option><option value="other">주택 외 부동산 (토지·상가·업무용 오피스텔 등)</option></select></div>
+        <div><label class="f" for="kind">파는 재산</label><select id="kind"><option value="" selected disabled>선택하세요</option><option value="house">주택 (아파트·빌라·단독)</option><option value="other">주택 외 부동산 (토지·상가·업무용 오피스텔 등)</option><option value="presale">분양권 (아파트 분양권 등)</option><option value="stock">주식 (해외주식·국내 대주주·비상장)</option></select></div>
         <div><label class="f" for="owners">명의</label><select id="owners"><option value="1" selected>혼자 명의</option><option value="2">부부 등 2명 공동명의 (반씩)</option></select></div>
       </div>
+      <div id="propBox">
       <div class="row">
         <div><label class="f" for="price">판 가격 (양도가액)</label><input type="text" id="price" class="m" inputmode="numeric" placeholder="예: 900,000,000"><div class="kor" id="priceKor"></div></div>
         <div><label class="f" for="cost">산 가격 (취득가액)</label><input type="text" id="cost" class="m" inputmode="numeric" placeholder="예: 500,000,000"><div class="kor" id="costKor"></div></div>
@@ -14,6 +15,17 @@
       <div class="row">
         <div><label class="f" for="acqDate">산 날 (잔금일)</label><input type="date" id="acqDate"></div>
         <div><label class="f" for="saleDate">판 날 (잔금일)</label><input type="date" id="saleDate"></div>
+      </div>
+      </div>
+      <div id="stockBox" class="hidden">
+        <div class="row">
+          <div><label class="f" for="stype">주식 종류</label><select id="stype"><option value="" selected disabled>선택하세요</option><option value="overseas">해외주식 (미국 주식 등)</option><option value="big">국내 상장주식 · 대주주</option><option value="bigUnlisted">국내 비상장주식 · 대주주</option><option value="small">국내 비상장주식 · 소액주주 (장외 거래)</option></select></div>
+          <div><label class="f" for="sme">발행 회사</label><select id="sme"><option value="no" selected>중소기업 아님</option><option value="yes">중소기업</option></select></div>
+        </div>
+        <label class="chk hidden" id="shortBox"><input type="checkbox" id="sshort"><span>1년 안 되게 보유하고 판 주식 (중소기업 아닌 대주주 30%)</span></label>
+        <label class="f" for="sgain">올해(1월~12월) 판 주식의 손익 합계 <small>(번 것에서 잃은 것을 뺀 금액, 원화·수수료 뺀 뒤)</small></label>
+        <input type="text" id="sgain" class="m" inputmode="numeric" placeholder="예: 12,000,000"><div class="kor" id="sgainKor"></div>
+        <p class="hint">국내 상장주식을 대주주가 아닌 사람이 장내에서 판 것은 양도소득세가 없습니다. 해외주식과 국내 대주주·비상장 주식의 손익은 서로 합쳐서(손익통산) 넣으세요.</p>
       </div>
     </section>
 

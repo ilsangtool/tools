@@ -1,17 +1,30 @@
 /* ===== 증여세 계산기 ===== */
 const G = () => ruleAt(RULES.giftTax, ymd(today()));
 const REL = { spouse: '배우자', lineal: '직계존속 → 성인 자녀', linealMinor: '직계존속 → 미성년 자녀', ascend: '직계비속 → 부모', relative: '그 밖의 친족', other: '친족 아닌 사람' };
+// 주는 사람 + 받는 사람 → 증여재산 공제 구분
+function relOf(){
+  const g = $('#giver').value, t = $('#taker').value;
+  if (!g) return '';
+  if (g === 'parent' || g === 'grand') return t === 'minor' ? 'linealMinor' : t ? 'lineal' : '';
+  return { spouse: 'spouse', child: 'ascend', grandchild: 'ascend', relative: 'relative', other: 'other' }[g];
+}
+const skipGen = () => $('#giver').value === 'grand' && !$('#parentDead').checked;
 tkInit({
   onChange(){
-    const r = $('#rel').value, lin = r === 'lineal' || r === 'linealMinor';
-    show('#linealBox', lin);
-    if (!lin) { $('#skipGen').checked = false; $('#marriage').checked = false; }
+    const g = $('#giver').value, lin = g === 'parent' || g === 'grand';
+    show('#linealBox', lin); show('#skipBox', g === 'grand');
+    if (!lin) $('#marriage').checked = false;
+    if (g !== 'grand') $('#parentDead').checked = false;
+    const r = relOf(), d = r && G().deduct[r];
+    $('#relHint').textContent = !r ? '' : r === 'other' ? '친족이 아닌 사람에게 받으면 증여재산 공제가 없습니다.' :
+      `공제 한도: 10년 동안 ${wk(d)}${r === 'ascend' ? ' (자녀·손자녀가 부모·조부모에게 줄 때)' : ''}${g === 'grand' ? ' · 손자녀에게 바로 주면 세금 30% 할증' : ''}`;
   },
   required(){
-    return [!$('#rel').value && ['rel', '관계'], !mv('amount') && ['amount', '받는 재산']];
+    const g = $('#giver').value, lin = g === 'parent' || g === 'grand';
+    return [!g && ['giver', '주는 사람'], !$('#taker').value && ['taker', '받는 사람'], !mv('amount') && ['amount', '받는 재산']];
   },
   onCalc(){
-    const g = G(), rel = $('#rel').value, lin = rel === 'lineal' || rel === 'linealMinor';
+    const g = G(), rel = relOf(), lin = rel === 'lineal' || rel === 'linealMinor';
     const amount = mv('amount'), debt = Math.min(mv('debt'), amount), prior = mv('prior'), priorTax = mv('priorTax'), used = mv('usedDeduct');
     const value = amount - debt + prior; // 증여세 과세가액 (10년 합산)
     const limit = g.deduct[rel] || 0, deduct = Math.min(value, Math.max(0, limit - used));
@@ -20,7 +33,7 @@ tkInit({
     const small = base > 0 && base < g.minTax;
     if (small) base = 0;
     const calc = prog(base, g.brackets);
-    const surRate = $('#skipGen').checked ? (rel === 'linealMinor' && amount + prior > g.skipGenBigLimit ? g.skipGenMinorBig : g.skipGen) : 0;
+    const surRate = skipGen() ? (rel === 'linealMinor' && amount + prior > g.skipGenBigLimit ? g.skipGenMinorBig : g.skipGen) : 0;
     const sur = calc * surRate, credPrior = Math.min(priorTax, calc + sur);
     const credFile = $('#onTime').checked ? Math.max(0, calc + sur - credPrior) * g.filingCredit : 0;
     const pay = floor10(Math.max(0, calc + sur - credPrior - credFile));

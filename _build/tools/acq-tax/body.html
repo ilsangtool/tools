@@ -19,7 +19,22 @@
       </div>
       <p class="hint" id="adjHint"></p>
       <label class="chk hidden" id="tempBox"><input type="checkbox" id="temp"><span>일시적 2주택 (이사 등으로 산 것이고, 기존 집을 3년 안에 팔 예정)</span></label>
-      <label class="chk hidden" id="firstBox"><input type="checkbox" id="first"><span>본인과 배우자 모두 집을 가진 적 없는 생애최초 구입 (12억 원 이하, 200만 원 감면)</span></label>
+    </section>
+
+    <section class="card hidden" id="redCard">
+      <h2>③ 감면 받을 수 있나요? <small class="sub">해당하는 것을 모두 고르세요 · 겹치면 유리한 하나만 적용</small></h2>
+      <label class="chk"><input type="checkbox" id="first"><span><b>생애최초 주택 구입</b> — 본인과 배우자 모두 집을 가진 적 없고, 12억 원 이하 주택에 직접 살 목적 (성인)</span></label>
+      <div id="firstOpt" class="hidden" style="margin:0 0 8px 30px">
+        <label class="f" for="firstType">어떤 주택인가요?</label>
+        <select id="firstType"><option value="" selected disabled>선택하세요</option><option value="general">아파트 등 일반 주택 (최대 200만 원)</option><option value="small">아파트가 아닌 공동주택·도시형생활주택·다가구 중 전용 60㎡ 이하, 3억 원(수도권 6억 원) 이하 (최대 300만 원)</option><option value="depop">인구감소지역에 있는 주택 (최대 300만 원)</option></select>
+      </div>
+      <label class="chk"><input type="checkbox" id="birth"><span><b>출산·양육 주택</b> — 2028년 말까지 아이를 낳는 부모가 출산 전 1년~출산 후 5년 안에 사는 12억 원 이하 1주택 (최대 500만 원)</span></label>
+      <div id="birthOpt" class="hidden" style="margin:0 0 8px 30px">
+        <label class="f" for="birthWhen">출산 시기</label>
+        <select id="birthWhen"><option value="" selected disabled>선택하세요</option><option value="done">이미 출산함 (출산 후 5년 안)</option><option value="soon">출산 예정 (1년 안)</option></select>
+      </div>
+      <label class="chk"><input type="checkbox" id="unsold"><span><b>지방 준공 후 미분양 아파트</b> — 수도권 밖, 전용 85㎡·6억 원 이하를 건설사(사업주체)에게서 처음 사는 경우, 2026년 12월 31일까지 취득 (25%, 조례로 최대 50%)</span></label>
+      <p class="hint">그 밖에 전세사기 피해주택 취득, 국가유공자 주택 등 개별 감면이 있습니다. 해당하면 위택스나 시·군·구청 세무과에서 확인하세요.</p>
     </section>
 
     <section class="card hidden" id="giftCard">
