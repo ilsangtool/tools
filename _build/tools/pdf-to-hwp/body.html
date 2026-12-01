@@ -199,34 +199,45 @@
   <section class="card hidden" id="eEditor">
     <h2><span class="num">2</span>내용 편집 <small class="sub" id="ePageNo"></small></h2>
     <div class="etools" id="eTools" role="toolbar" aria-label="편집 도구">
-      <button type="button" data-tool="move" class="on">↖ 선택·이동</button>
-      <button type="button" data-tool="text">가 글자</button>
+      <button type="button" data-tool="select" class="on">✎ 원본 고치기</button>
+      <button type="button" data-tool="area">✂ 영역 옮기기</button>
+      <button type="button" data-tool="text">가 글자 넣기</button>
       <button type="button" data-tool="white">▭ 가리기</button>
       <button type="button" data-tool="mark">▮ 형광펜</button>
       <button type="button" data-tool="image">🖼 도장·그림</button>
-      <button type="button" data-tool="sign">✎ 서명</button>
+      <button type="button" data-tool="sign">✍ 서명</button>
     </div>
     <div class="eopts" id="eTextOpts">
-      <input type="text" id="eText" placeholder="넣을 글자를 적고 쪽을 누르세요" aria-label="넣을 글자">
-      <select id="eSize" aria-label="글자 크기"><option value="9">9pt</option><option value="10">10pt</option><option value="11" selected>11pt</option><option value="12">12pt</option><option value="14">14pt</option><option value="16">16pt</option><option value="20">20pt</option><option value="28">28pt</option></select>
-      <select id="eColor" aria-label="글자 색"><option value="#111111" selected>검정</option><option value="#1f4fbf">파랑</option><option value="#c8102e">빨강</option></select>
-      <label class="chk" style="margin:0"><input type="checkbox" id="eBold"><span>굵게</span></label>
+      <textarea id="eText" rows="1" placeholder="글자를 적으세요 (원본 글자를 누르면 그 내용이 여기 나옵니다)" aria-label="글자 내용"></textarea>
+      <div class="erow">
+        <select id="eFont" aria-label="글씨체"></select>
+        <div class="esize"><button type="button" class="ghost" id="eSizeDn" aria-label="글자 작게">−</button><input type="number" id="eSize" value="11" min="4" max="200" step="0.5" inputmode="decimal" aria-label="글자 크기(pt)"><span>pt</span><button type="button" class="ghost" id="eSizeUp" aria-label="글자 크게">+</button></div>
+        <label class="chk" style="margin:0"><input type="checkbox" id="eBold"><span><b>굵게</b></span></label>
+        <label class="chk" style="margin:0"><input type="checkbox" id="eItalic"><span><i>기울임</i></span></label>
+      </div>
+      <div class="erow" id="eColors">
+        <span class="sw-l">색</span>
+        <span id="eSw"></span>
+        <input type="color" id="eColor" value="#111111" aria-label="색 직접 고르기" title="색 직접 고르기">
+        <button type="button" class="ghost sm" id="ePick" title="PDF에서 색 뽑기">💧 스포이드</button>
+        <code id="eHex">#111111</code>
+      </div>
     </div>
-    <p class="hint" id="eToolHint">상자를 끌어 옮기고, 오른쪽 아래 모서리를 끌어 크기를 바꿉니다. 고른 상자는 「선택한 것 지우기」로 뺍니다.</p>
+    <p class="hint" id="eToolHint"></p>
     <div class="estage-wrap"><div class="estage" id="eStage"><canvas id="eCanvas"></canvas><div class="elayer" id="eLayer"></div></div></div>
     <div class="actions">
       <button type="button" class="ghost" id="ePrev">◀ 앞 쪽</button><button type="button" class="ghost" id="eNext">다음 쪽 ▶</button>
-      <button type="button" class="ghost" id="eDelSel" disabled>선택한 것 지우기</button><button type="button" class="ghost" id="eClose">편집 닫기</button>
+      <button type="button" class="ghost" id="eDelSel" disabled>선택한 것 지우기</button><button type="button" class="ghost" id="eUndo" disabled>↶ 되돌리기</button><button type="button" class="ghost" id="eClose">편집 닫기</button>
     </div>
     <input type="file" id="eImgFile" accept="image/png,image/jpeg,image/webp" class="hidden">
   </section>
   <section class="card hidden" id="eSave">
     <h2><span class="num">3</span>저장</h2>
     <label class="f" for="eName">저장할 이름</label><input type="text" id="eName">
-    <label class="chk"><input type="checkbox" id="eFlatten"><span><b>가린 곳의 원래 글자까지 완전히 지우기</b> — 가리기를 넣은 쪽은 이미지로 바뀌어 아래 글자를 복사·검색할 수 없게 됩니다 (개인정보를 지울 때 권장)</span></label>
+    <label class="chk"><input type="checkbox" id="eFlatten"><span><b>가리거나 고친 곳의 원래 글자까지 완전히 지우기</b> — 원본을 고치거나 가린 쪽은 이미지로 바뀌어 아래 글자를 복사·검색할 수 없게 됩니다 (개인정보를 지울 때 권장)</span></label>
     <p class="hint" id="eSummary"></p>
     <div class="actions"><button type="button" id="eGo">편집한 PDF 저장</button></div>
-    <p class="hint">넣은 글자는 한글이 깨지지 않도록 선명한 그림으로 들어갑니다. 원래 PDF의 글자를 직접 고치려면 「가리기」로 덮고 그 위에 「글자」를 넣으세요. 인쇄·편집을 막아 둔 PDF도 보안을 풀어 편집하니 권한이 있는 문서에만 쓰세요.</p>
+    <p class="hint">고친 글자와 넣은 글자는 고른 글씨체 그대로 보이도록 선명한 그림으로 들어갑니다 (복사·검색은 안 됨). 원본을 고친 자리의 옛 글자는 화면에서 가려지며, 파일 안에서도 없애려면 아래 「완전히 지우기」를 켜세요. 인쇄·편집을 막아 둔 PDF도 보안을 풀어 편집하니 권한이 있는 문서에만 쓰세요.</p>
   </section>
   <div class="pwask hidden" id="signAsk" role="dialog" aria-label="서명 그리기">
     <div class="pwbox">

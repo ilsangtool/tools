@@ -67,3 +67,25 @@
   .eo.sel .h{display:block}
   #signPad{width:100%;height:auto;border:1px dashed var(--line);border-radius:6px;background:#fff;touch-action:none}
   .pwbox:has(#signPad){max-width:520px}
+
+  .eopts{flex-direction:column;align-items:stretch}
+  .eopts textarea{width:100%;min-height:44px;resize:vertical;font-size:16px}
+  .erow{display:flex;flex-wrap:wrap;gap:6px;align-items:center}
+  .erow select{flex:1 1 180px;width:auto}
+  .esize{display:flex;align-items:center;gap:2px}
+  .esize input{width:72px;text-align:center;padding:8px 4px}
+  .esize button{min-width:40px;min-height:40px;padding:0;font-size:18px}
+  .esize span{font-size:13px;color:var(--sub);margin:0 2px}
+  #eSw{display:flex;flex-wrap:wrap;gap:4px}
+  #eSw button{width:28px;height:28px;min-width:0;min-height:0;padding:0;border-radius:50%;border:2px solid #fff;box-shadow:0 0 0 1px var(--line)}
+  #eSw button.on{box-shadow:0 0 0 2px var(--accent)}
+  #eColor{width:40px;height:34px;padding:0;border:1px solid var(--line);border-radius:6px;background:#fff}
+  .sw-l{font-size:13px;color:var(--sub)}
+  #eHex{font-size:12px;color:var(--sub)}
+  #ePick.on{background:var(--accent);color:#fff}
+  .elayer.tool-select{cursor:text}.elayer.tool-area{cursor:crosshair}.elayer.pick{cursor:crosshair}
+  .oline{position:absolute;border:1px dashed rgba(110,30,40,.28);border-radius:2px;cursor:text}
+  .oline:hover{background:rgba(110,30,40,.08)}
+  .oline.on{border:2px solid var(--accent);background:rgba(110,30,40,.1)}
+  .ecover{position:absolute;background:#fff;pointer-events:none}
+  .eo.piece{outline:1px dashed #8a7f76}
