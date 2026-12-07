@@ -148,8 +148,15 @@ function calcInc(){
 }
 
 /* ---------- 원천징수 ---------- */
+function bizNote(W){ // 인적용역 원천징수율 변경 안내 (rules.json withholding 기준)
+  const d = ymd(today()), next = (RULES.withholding || []).filter(x => x.from > d && x.biz != null).sort((a, b) => a.from < b.from ? -1 : 1)[0];
+  const keep = W.bizKeep ? ` 단, 간편장부대상 보험모집인·방문판매원·음료품배달원 등 일부 인적용역과 외국인 프로선수는 ${pct(W.bizKeep)}(지방세 포함 ${pct(W.bizKeep * 1.1)})가 유지됩니다.` : '';
+  if (next) { const f = next.from.replace(/-/g, '.'); return `${f} 이후 지급분부터 인적용역 사업소득은 ${pct(next.biz)}(지방세 포함 ${pct(next.biz * 1.1)})로 낮아집니다(지급일 기준). ` + (next.bizKeep ? `간편장부대상 보험모집인·방문판매원·음료품배달원 등 일부 인적용역과 외국인 프로선수는 ${pct(next.bizKeep)}가 유지됩니다. ` : ''); }
+  return W.bizKeep ? `인적용역 사업소득 원천징수율 ${pct(W.biz)}(지방세 포함 ${pct(W.biz * 1.1)}) 기준입니다.${keep} ` : '';
+}
 function calcWh(){
   const W = ruleAt(RULES.withholding, ymd(today())), type = radio('wType'), dir = radio('wDir'), amt = N(val('wAmt'));
+  const bl = $('#wBizL'); if (bl) bl.textContent = `사업소득 ${pct(W.biz * 1.1)} (프리랜서)`;
   $('#wWageBox').classList.toggle('hidden', type !== 'wage');
   $('#wExpBox').classList.toggle('hidden', type !== 'other'); $('#wDaysBox').classList.toggle('hidden', type !== 'daily'); $('#wEiBox').classList.toggle('hidden', type !== 'daily');
   $('#wAmtL').textContent = (type === 'daily' ? '하루 일당 ' : type === 'wage' ? '월급 ' : '지급액 ') + (dir === 'gross' ? '(세전)' : '(실수령)');
@@ -158,7 +165,7 @@ function calcWh(){
       const non = N(val('wNon')), r = WageTax.calc(Math.max(0, g - non), +val('wFam') || 1, +val('wKid') || 0, +radio('wRatio') || 100, ymd(today()));
       return { it: r.it, lt: r.lt, base: Math.max(0, g - non), rate: `간이세액표 ${fmt(Math.max(0, g - non))}원·가족 ${Math.max(1, +val('wFam') || 1)}명` + (r.child ? ` − 자녀 공제 ${fmt(r.child)}원` : '') + (radio('wRatio') !== '100' ? ` × ${radio('wRatio')}%` : ''), src: r.source };
     }
-    if (type === 'biz') { let it = f10(g * W.biz); if (it < W.minor) it = 0; return { it, lt: f10(it * 0.1), base: g, rate: '지급액 × 3%' }; }
+    if (type === 'biz') { let it = f10(g * W.biz); if (it < W.minor) it = 0; return { it, lt: f10(it * 0.1), base: g, rate: '지급액 × ' + pct(W.biz) }; }
     if (type === 'int') { const it = f10(g * W.interest); return { it, lt: f10(it * 0.1), base: g, rate: '지급액 × 14%' }; }
     if (type === 'other') {
       const inc = $('#wExp').checked ? g * (1 - W.otherExpense) : g;
@@ -188,7 +195,7 @@ function calcWh(){
     r.ei ? ['고용보험 <small>(0.9%)</small>', r.ei] : '-',
     ['= 실수령액', net, 'sum']
   ]);
-  const notes = { wage: '4대보험(근로자 부담)은 따로 뺍니다 → 4대보험 탭. 근거: ' + (r.src || '소득세법 시행령 별표 2') + '. 연말정산 때 실제 세액과 정산합니다.', biz: '지급한 사업자는 다음 달 10일까지 원천세 신고·납부, 다음 달 말일까지 간이지급명세서를 냅니다. 받은 사람은 5월 종합소득세 신고로 정산합니다.', other: '기타소득금액이 연 300만원 이하면 분리과세(8.8%로 끝)와 종합과세 중 고를 수 있습니다.' + (r.min ? ' 지금은 기타소득금액이 5만원 이하라 세금을 떼지 않습니다(과세최저한).' : ''), daily: '일용근로소득은 원천징수로 납세가 끝나 따로 신고하지 않습니다. 소득세가 1,000원 미만이면 떼지 않습니다(소액부징수).', int: '연 이자·배당이 2,000만원을 넘으면 넘는 부분은 종합과세됩니다.' };
+  const notes = { wage: '4대보험(근로자 부담)은 따로 뺍니다 → 4대보험 탭. 근거: ' + (r.src || '소득세법 시행령 별표 2') + '. 연말정산 때 실제 세액과 정산합니다.', biz: bizNote(W) + '지급한 사업자는 다음 달 10일까지 원천세 신고·납부, 다음 달 말일까지 간이지급명세서를 냅니다. 받은 사람은 5월 종합소득세 신고로 정산합니다.', other: '기타소득금액이 연 300만원 이하면 분리과세(8.8%로 끝)와 종합과세 중 고를 수 있습니다.' + (r.min ? ' 지금은 기타소득금액이 5만원 이하라 세금을 떼지 않습니다(과세최저한).' : ''), daily: '일용근로소득은 원천징수로 납세가 끝나 따로 신고하지 않습니다. 소득세가 1,000원 미만이면 떼지 않습니다(소액부징수).', int: '연 이자·배당이 2,000만원을 넘으면 넘는 부분은 종합과세됩니다.' };
   $('#wNote').textContent = notes[type];
 }
 
