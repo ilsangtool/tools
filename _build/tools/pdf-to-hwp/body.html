@@ -13,10 +13,54 @@
 
   <section class="card">
     <label class="drop" id="drop" tabindex="0">
-      <input type="file" id="file" accept="application/pdf,.pdf">
-      <b>PDF를 여기로 끌어 놓거나 눌러서 고르세요</b>
-      <span>한글·워드·엑셀·이미지(JPG·PNG)·파워포인트로 바꿉니다</span>
+      <input type="file" id="file" accept="application/pdf,.pdf,image/*,.jpg,.jpeg,.png,.webp,.gif,.bmp,.heic,.heif" multiple>
+      <b>PDF나 사진·이미지를 여기로 끌어 놓거나 눌러서 고르세요</b>
+      <span>PDF → 한글·워드·엑셀·이미지·파워포인트<br>사진(JPG·PNG·WEBP 등) → PDF·다른 이미지 형식 · 여러 장 한 번에</span>
     </label>
+  </section>
+
+  <section class="card hidden" id="iCard">
+    <h2><span class="num">1</span>이미지 <small class="sub" id="iCount"></small></h2>
+    <p class="hint" style="margin:4px 0 8px">위에서부터 차례로 PDF 쪽이 됩니다. 더 넣으려면 위 칸에 또 넣으세요.</p>
+    <ul class="flist" id="iList"></ul>
+    <div class="actions" style="margin-top:0"><button type="button" class="ghost sm" id="iSort">이름순 정렬</button><button type="button" class="ghost sm" id="iClear">모두 빼기</button></div>
+
+    <h2 style="margin-top:16px"><span class="num">2</span>바꿀 형식</h2>
+    <div class="radio-group fmts" id="iFmtGroup" role="radiogroup" aria-label="바꿀 형식">
+      <label><input type="radio" name="ifmt" value="pdf"><span><b>PDF 한 파일</b><small>모든 이미지를 한 PDF로</small></span></label>
+      <label><input type="radio" name="ifmt" value="pdfs"><span><b>PDF 따로</b><small>이미지마다 PDF 한 개</small></span></label>
+      <label><input type="radio" name="ifmt" value="jpg"><span><b>JPG</b><small>용량 작게 · 사진에 알맞음</small></span></label>
+      <label><input type="radio" name="ifmt" value="png"><span><b>PNG</b><small>화질 그대로 · 투명 배경 유지</small></span></label>
+      <label><input type="radio" name="ifmt" value="webp"><span><b>WEBP</b><small>웹용 · 가장 작게</small></span></label>
+    </div>
+
+    <div id="iPdfOpts" class="hidden">
+      <h2 style="margin-top:16px"><span class="num">3</span>PDF 설정</h2>
+      <div class="row">
+        <div><label class="f" for="iPage">쪽 크기</label><select id="iPage"><option value="a4" selected>A4 (인쇄·제출용)</option><option value="fit">이미지 크기 그대로</option><option value="letter">레터 (미국)</option></select></div>
+        <div><label class="f" for="iOrient">방향</label><select id="iOrient"><option value="auto" selected>자동 (이미지에 맞춤)</option><option value="p">세로</option><option value="l">가로</option></select></div>
+      </div>
+      <div class="row">
+        <div><label class="f" for="iMargin">여백</label><select id="iMargin"><option value="0">없음</option><option value="10" selected>좁게 (10mm)</option><option value="20">보통 (20mm)</option></select></div>
+        <div><label class="f" for="iQual">화질</label><select id="iQual"><option value="hi" selected>원본 화질</option><option value="mid">보통 (용량 줄임)</option><option value="lo">작게 (메일·첨부용)</option></select></div>
+      </div>
+    </div>
+    <div id="iImgOpts" class="hidden">
+      <h2 style="margin-top:16px"><span class="num">3</span>이미지 설정</h2>
+      <div class="row">
+        <div><label class="f" for="iMax">크기</label><select id="iMax"><option value="0" selected>원래 크기</option><option value="3000">긴 쪽 3000px</option><option value="1920">긴 쪽 1920px</option><option value="1280">긴 쪽 1280px</option></select></div>
+        <div><label class="f" for="iJq">JPG·WEBP 화질</label><select id="iJq"><option value="0.92" selected>높음</option><option value="0.8">보통</option><option value="0.65">낮음 (작게)</option></select></div>
+      </div>
+      <p class="hint">투명한 부분은 JPG로 바꾸면 흰색이 됩니다.</p>
+    </div>
+    <div class="actions"><button type="button" id="iGo">변환 시작</button></div>
+    <p class="hint" id="iMsg"></p>
+  </section>
+
+  <section class="card hidden" id="iOut">
+    <h2><span class="num">4</span>결과</h2>
+    <ul class="flist" id="iResult"></ul>
+    <div class="actions"><button type="button" class="hidden" id="iZip">모두 받기 (.zip)</button></div>
   </section>
 
   <section class="card hidden" id="fileCard">

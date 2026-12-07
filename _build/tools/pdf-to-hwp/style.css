@@ -89,3 +89,8 @@
   .oline.on{border:2px solid var(--accent);background:rgba(110,30,40,.1)}
   .ecover{position:absolute;background:#fff;pointer-events:none}
   .eo.piece{outline:1px dashed #8a7f76}
+  /* 이미지 목록은 한 줄로 촘촘하게 (사진이 많아도 짧게) */
+  #iList li{flex-wrap:nowrap;padding:8px 10px;gap:6px}
+  #iList .nm{flex:1 1 auto;font-size:13.5px}
+  #iList img{width:44px;height:44px;object-fit:cover}
+  #iList button{padding:6px 9px}

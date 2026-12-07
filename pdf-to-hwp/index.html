@@ -4,7 +4,7 @@
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>PDF 변환·나누기·합치기·편집 (한글·워드·엑셀·JPG·PPT) - 업로드 없이 무료</title>
-<meta name="description" content="PDF를 한글·워드·엑셀·이미지·파워포인트로 무료 변환하고, 나누기·합치기와 편집(쪽 회전·순서·삭제, 글자 추가, 가리기·개인정보 지우기, 형광펜, 도장·서명 넣기)도 됩니다. 서버에 올리지 않아 공문·계약서도 안전합니다.">
+<meta name="description" content="PDF를 한글·워드·엑셀·이미지·파워포인트로, 사진(JPG·PNG)을 PDF로 무료 변환하고, 나누기·합치기와 편집(쪽 회전·순서·삭제, 글자 추가, 가리기·개인정보 지우기, 형광펜, 도장·서명 넣기)도 됩니다. 서버에 올리지 않아 공문·계약서도 안전합니다.">
 <meta name="keywords" content="PDF 한글 변환, PDF HWP 변환, PDF 한글파일로, PDF 워드 변환, PDF 엑셀 변환, PDF JPG 변환, PDF 이미지 변환, PDF PNG 변환, PDF PPT 변환, PDF 파워포인트 변환, PDF 긴 이미지, PDF HWPX, 스캔 PDF 텍스트 변환, PDF 표 변환, PDF OCR 한국어, PDF 분할, PDF 나누기, PDF 합치기, PDF 병합, PDF 편집, PDF 회전, PDF 페이지 회전, PDF 페이지 삭제, PDF 순서 바꾸기, PDF 글자 추가, PDF 텍스트 추가, PDF 가리기, PDF 개인정보 지우기, PDF 마스킹, PDF 형광펜, PDF 도장, PDF 서명, PDF 전자서명 넣기">
 <link rel="canonical" href="https://ilsangtool.github.io/tools/pdf-to-hwp/">
 <meta property="og:type" content="website">
@@ -276,6 +276,11 @@
   .oline.on{border:2px solid var(--accent);background:rgba(110,30,40,.1)}
   .ecover{position:absolute;background:#fff;pointer-events:none}
   .eo.piece{outline:1px dashed #8a7f76}
+  /* 이미지 목록은 한 줄로 촘촘하게 (사진이 많아도 짧게) */
+  #iList li{flex-wrap:nowrap;padding:8px 10px;gap:6px}
+  #iList .nm{flex:1 1 auto;font-size:13.5px}
+  #iList img{width:44px;height:44px;object-fit:cover}
+  #iList button{padding:6px 9px}
 </style>
 </head>
 <body>
@@ -287,7 +292,7 @@
   <div class="wrap">
     <span class="tag">서버 업로드 없음 · 한글⁠·워드⁠·엑셀⁠·이미지⁠·PPT · 분할⁠·⁠병합 · 회전⁠·글자⁠·도장⁠·서명 편집</span>
     <h1>PDF 변환⁠·나누기⁠·합치기⁠·편집</h1>
-    <p>PDF를 한글(HWPX)⁠·워드⁠·엑셀⁠·이미지(JPG⁠·PNG)⁠·파워포인트로 바꾸고, 쪽을 나누거나 합치고, 쪽 회전⁠·⁠순서 바꾸기⁠·⁠삭제와 글자 넣기⁠·가리기⁠·형광펜⁠·도장⁠·서명까지 편집합니다. 위에서 할 일을 고르세요.</p>
+    <p>PDF를 한글(HWPX)⁠·워드⁠·엑셀⁠·이미지(JPG⁠·PNG)⁠·파워포인트로 바꾸고, 사진⁠·이미지(JPG⁠·PNG⁠·WEBP)를 PDF나 다른 이미지 형식으로 바꾸고, 쪽을 나누거나 합치고, 쪽 회전⁠·⁠순서 바꾸기⁠·⁠삭제와 글자 넣기⁠·가리기⁠·형광펜⁠·도장⁠·서명까지 편집합니다. 위에서 할 일을 고르세요.</p>
   </div>
 </header>
 
@@ -307,10 +312,54 @@
 
   <section class="card">
     <label class="drop" id="drop" tabindex="0">
-      <input type="file" id="file" accept="application/pdf,.pdf">
-      <b>PDF를 여기로 끌어 놓거나 눌러서 고르세요</b>
-      <span>한글·워드·엑셀·이미지(JPG·PNG)·파워포인트로 바꿉니다</span>
+      <input type="file" id="file" accept="application/pdf,.pdf,image/*,.jpg,.jpeg,.png,.webp,.gif,.bmp,.heic,.heif" multiple>
+      <b>PDF나 사진·이미지를 여기로 끌어 놓거나 눌러서 고르세요</b>
+      <span>PDF → 한글·워드·엑셀·이미지·파워포인트<br>사진(JPG·PNG·WEBP 등) → PDF·다른 이미지 형식 · 여러 장 한 번에</span>
     </label>
+  </section>
+
+  <section class="card hidden" id="iCard">
+    <h2><span class="num">1</span>이미지 <small class="sub" id="iCount"></small></h2>
+    <p class="hint" style="margin:4px 0 8px">위에서부터 차례로 PDF 쪽이 됩니다. 더 넣으려면 위 칸에 또 넣으세요.</p>
+    <ul class="flist" id="iList"></ul>
+    <div class="actions" style="margin-top:0"><button type="button" class="ghost sm" id="iSort">이름순 정렬</button><button type="button" class="ghost sm" id="iClear">모두 빼기</button></div>
+
+    <h2 style="margin-top:16px"><span class="num">2</span>바꿀 형식</h2>
+    <div class="radio-group fmts" id="iFmtGroup" role="radiogroup" aria-label="바꿀 형식">
+      <label><input type="radio" name="ifmt" value="pdf"><span><b>PDF 한 파일</b><small>모든 이미지를 한 PDF로</small></span></label>
+      <label><input type="radio" name="ifmt" value="pdfs"><span><b>PDF 따로</b><small>이미지마다 PDF 한 개</small></span></label>
+      <label><input type="radio" name="ifmt" value="jpg"><span><b>JPG</b><small>용량 작게 · 사진에 알맞음</small></span></label>
+      <label><input type="radio" name="ifmt" value="png"><span><b>PNG</b><small>화질 그대로 · 투명 배경 유지</small></span></label>
+      <label><input type="radio" name="ifmt" value="webp"><span><b>WEBP</b><small>웹용 · 가장 작게</small></span></label>
+    </div>
+
+    <div id="iPdfOpts" class="hidden">
+      <h2 style="margin-top:16px"><span class="num">3</span>PDF 설정</h2>
+      <div class="row">
+        <div><label class="f" for="iPage">쪽 크기</label><select id="iPage"><option value="a4" selected>A4 (인쇄·제출용)</option><option value="fit">이미지 크기 그대로</option><option value="letter">레터 (미국)</option></select></div>
+        <div><label class="f" for="iOrient">방향</label><select id="iOrient"><option value="auto" selected>자동 (이미지에 맞춤)</option><option value="p">세로</option><option value="l">가로</option></select></div>
+      </div>
+      <div class="row">
+        <div><label class="f" for="iMargin">여백</label><select id="iMargin"><option value="0">없음</option><option value="10" selected>좁게 (10mm)</option><option value="20">보통 (20mm)</option></select></div>
+        <div><label class="f" for="iQual">화질</label><select id="iQual"><option value="hi" selected>원본 화질</option><option value="mid">보통 (용량 줄임)</option><option value="lo">작게 (메일·첨부용)</option></select></div>
+      </div>
+    </div>
+    <div id="iImgOpts" class="hidden">
+      <h2 style="margin-top:16px"><span class="num">3</span>이미지 설정</h2>
+      <div class="row">
+        <div><label class="f" for="iMax">크기</label><select id="iMax"><option value="0" selected>원래 크기</option><option value="3000">긴 쪽 3000px</option><option value="1920">긴 쪽 1920px</option><option value="1280">긴 쪽 1280px</option></select></div>
+        <div><label class="f" for="iJq">JPG·WEBP 화질</label><select id="iJq"><option value="0.92" selected>높음</option><option value="0.8">보통</option><option value="0.65">낮음 (작게)</option></select></div>
+      </div>
+      <p class="hint">투명한 부분은 JPG로 바꾸면 흰색이 됩니다.</p>
+    </div>
+    <div class="actions"><button type="button" id="iGo">변환 시작</button></div>
+    <p class="hint" id="iMsg"></p>
+  </section>
+
+  <section class="card hidden" id="iOut">
+    <h2><span class="num">4</span>결과</h2>
+    <ul class="flist" id="iResult"></ul>
+    <div class="actions"><button type="button" class="hidden" id="iZip">모두 받기 (.zip)</button></div>
   </section>
 
   <section class="card hidden" id="fileCard">
@@ -2220,12 +2269,124 @@ function showImages(kind, pages){
 $('#imgList').addEventListener('click', e => { const b = e.target.closest('button'); if (!b) return; const r = imgResults[+b.dataset.i]; download(new Blob([r.bytes], { type: r.type }), r.name); });
 $('#imgZip').addEventListener('click', () => imgResults.length && download(zipStore(imgResults.map(r => [r.name, r.bytes]), 'application/zip'), `${fileName}_이미지.zip`));
 
+/* =========================================================
+   이미지 → PDF·다른 이미지 (이 기기 안에서, 서버로 보내지 않음)
+   ========================================================= */
+const isImg = f => /^image\//i.test(f.type) || /\.(jpe?g|png|webp|gif|bmp|heic|heif|avif)$/i.test(f.name);
+let iFiles = [], iResults = [], iBusy = false;
+function routeFiles(list){
+  const all = [...(list || [])]; if (!all.length) return;
+  const imgs = all.filter(isImg), pdfs = all.filter(isPdf);
+  if (imgs.length) { if (pdfs.length) toast('PDF와 이미지는 따로 넣어 주세요. 이미지만 넣었습니다'); addImages(imgs); return; }
+  if (pdfs.length) { iFiles = []; iShow(false); openFile(pdfs[0]); if (pdfs.length > 1) toast('PDF는 한 번에 한 개씩 바꿉니다. 여러 PDF를 하나로 만들려면 「PDF 합치기」를 쓰세요'); return; }
+  toast('PDF나 이미지 파일만 넣을 수 있습니다');
+}
+function iShow(on){
+  $('#iCard').classList.toggle('hidden', !on); if (!on) $('#iOut').classList.add('hidden');
+  if (on) ['#fileCard', '#resultCard', '#imgOut'].forEach(id => { const e = $(id); if (e) e.classList.add('hidden'); });
+}
+function decodeImg(f){
+  return new Promise((ok, no) => {
+    const url = URL.createObjectURL(f), im = new Image();
+    im.onload = () => ok({ im, url }); im.onerror = () => { URL.revokeObjectURL(url); no(new Error(/heic|heif/i.test(f.name + f.type) ? 'HEIC 사진을 이 브라우저가 열지 못합니다 (아이폰은 설정 → 카메라 → 포맷 → 높은 호환성)' : '이미지를 열지 못했습니다')); };
+    im.src = url;
+  });
+}
+async function addImages(list){
+  if (busy || iBusy) return;
+  iShow(true);
+  for (const f of list) {
+    try { const { im, url } = await decodeImg(f); iFiles.push({ id: Math.random().toString(36).slice(2), f, name: f.name, size: f.size, w: im.naturalWidth, h: im.naturalHeight, im, url }); }
+    catch (e) { toast(`${f.name}: ${e.message}`); }
+  }
+  if (!iFiles.length) iShow(false);
+  iRender();
+}
+function iRender(){
+  $('#iOut').classList.add('hidden'); iResults = [];
+  $('#iCount').textContent = iFiles.length ? `${iFiles.length}장` : '';
+  $('#iList').innerHTML = iFiles.map((m, i) => `<li><b>${i + 1}</b><img src="${m.url}" alt=""><span class="nm">${esc(m.name)}<small>${m.w}×${m.h} · ${mb(m.size)}</small></span>
+    <button type="button" class="ghost" data-a="up" data-i="${i}" aria-label="위로" ${i ? '' : 'disabled'}>위</button><button type="button" class="ghost" data-a="dn" data-i="${i}" aria-label="아래로" ${i < iFiles.length - 1 ? '' : 'disabled'}>아래</button><button type="button" class="ghost" data-a="del" data-i="${i}">빼기</button></li>`).join('');
+  if (!iFiles.length) iShow(false);
+  iOpts();
+}
+function iFmt(){ const r = $('input[name=ifmt]:checked'); return r ? r.value : ''; }
+function iOpts(){
+  const f = iFmt();
+  $('#iPdfOpts').classList.toggle('hidden', !/^pdf/.test(f)); $('#iImgOpts').classList.toggle('hidden', !f || /^pdf/.test(f));
+  $('#iGo').disabled = !iFiles.length || !f;
+  $('#iMsg').textContent = !f ? '바꿀 형식을 먼저 고르세요.' : '';
+}
+$('#iFmtGroup').addEventListener('change', () => { iOpts(); $('#iOut').classList.add('hidden'); });
+$('#iCard').addEventListener('change', e => { if (e.target.tagName === 'SELECT') $('#iOut').classList.add('hidden'); });
+$('#iList').addEventListener('click', e => {
+  const b = e.target.closest('button'); if (!b) return; const i = +b.dataset.i;
+  if (b.dataset.a === 'del') { URL.revokeObjectURL(iFiles[i].url); iFiles.splice(i, 1); }
+  else { const j = b.dataset.a === 'up' ? i - 1 : i + 1; [iFiles[i], iFiles[j]] = [iFiles[j], iFiles[i]]; }
+  iRender();
+});
+$('#iSort').addEventListener('click', () => { iFiles.sort((a, b) => a.name.localeCompare(b.name, 'ko', { numeric: true })); iRender(); });
+$('#iClear').addEventListener('click', () => { iFiles.forEach(m => URL.revokeObjectURL(m.url)); iFiles = []; iRender(); });
+// 이미지를 캔버스에 그려 원하는 형식으로 (사진 방향 정보는 브라우저가 그릴 때 반영)
+function drawTo(m, max, mime, q, white){
+  let w = m.w, h = m.h; if (max && Math.max(w, h) > max) { const k = max / Math.max(w, h); w = Math.round(w * k); h = Math.round(h * k); }
+  const c = document.createElement('canvas'); c.width = w; c.height = h; const g = c.getContext('2d');
+  if (white) { g.fillStyle = '#fff'; g.fillRect(0, 0, w, h); }
+  g.imageSmoothingQuality = 'high'; g.drawImage(m.im, 0, 0, w, h);
+  return new Promise((ok, no) => c.toBlob(b => b ? ok(b) : no(new Error('이미지를 만들지 못했습니다')), mime, q));
+}
+const baseName = n => n.replace(/\.[^.]+$/, '');
+async function imgPdf(Lib, items){
+  const doc = await Lib.PDFDocument.create(), mm = 72 / 25.4;
+  const qual = $('#iQual').value, max = { hi: 0, mid: 2400, lo: 1600 }[qual], q = { hi: 0.92, mid: 0.82, lo: 0.7 }[qual];
+  const size = $('#iPage').value, orient = $('#iOrient').value, mar = (+$('#iMargin').value) * mm;
+  for (const m of items) {
+    const png = /png|gif/i.test(m.f.type) && qual === 'hi'; // 그림·투명 배경은 PNG로 선명하게, 사진은 JPG로 작게
+    const blob = await drawTo(m, max, png ? 'image/png' : 'image/jpeg', q, !png);
+    const bytes = new Uint8Array(await blob.arrayBuffer()), img = png ? await doc.embedPng(bytes) : await doc.embedJpg(bytes);
+    let pw, ph;
+    if (size === 'fit') { pw = m.w * 0.75 + mar * 2; ph = m.h * 0.75 + mar * 2; } // 96dpi 기준 원래 크기
+    else { const [a, b] = size === 'letter' ? [612, 792] : [595.28, 841.89]; const land = orient === 'l' || (orient === 'auto' && m.w > m.h); pw = land ? b : a; ph = land ? a : b; }
+    const page = doc.addPage([pw, ph]), aw = pw - mar * 2, ah = ph - mar * 2, k = Math.min(aw / m.w, ah / m.h), dw = m.w * k, dh = m.h * k;
+    page.drawImage(img, { x: (pw - dw) / 2, y: (ph - dh) / 2, width: dw, height: dh });
+  }
+  doc.setTitle(baseName(items[0].name)); doc.setProducer('일상툴'); doc.setCreator('일상툴 PDF 도구');
+  return new Blob([await doc.save()], { type: 'application/pdf' });
+}
+$('#iGo').addEventListener('click', async () => {
+  const f = iFmt(); if (!f || !iFiles.length || iBusy) return;
+  iBusy = true; $('#iGo').disabled = true; iResults = [];
+  try {
+    if (/^pdf/.test(f)) {
+      $('#iMsg').textContent = 'PDF 만드는 중…';
+      const Lib = await loadPdfLib();
+      if (f === 'pdf') iResults.push({ name: (iFiles.length > 1 ? baseName(iFiles[0].name) + `_외${iFiles.length - 1}장` : baseName(iFiles[0].name)) + '.pdf', blob: await imgPdf(Lib, iFiles), pages: iFiles.length });
+      else for (const [k, m] of iFiles.entries()) { $('#iMsg').textContent = `PDF 만드는 중… ${k + 1}/${iFiles.length}`; iResults.push({ name: baseName(m.name) + '.pdf', blob: await imgPdf(Lib, [m]), pages: 1 }); }
+    } else {
+      const mime = { jpg: 'image/jpeg', png: 'image/png', webp: 'image/webp' }[f], max = +$('#iMax').value, q = +$('#iJq').value;
+      for (const [k, m] of iFiles.entries()) {
+        $('#iMsg').textContent = `바꾸는 중… ${k + 1}/${iFiles.length}`;
+        const b = await drawTo(m, max, mime, q, f === 'jpg');
+        if (f === 'webp' && b.type !== 'image/webp') throw new Error('이 브라우저는 WEBP 저장을 지원하지 않습니다. JPG나 PNG를 고르세요');
+        iResults.push({ name: baseName(m.name) + '.' + f, blob: b });
+      }
+    }
+    $('#iResult').innerHTML = iResults.map((r, i) => `<li><span class="nm">${esc(r.name)}<small>${r.pages ? r.pages + '쪽 · ' : ''}${mb(r.blob.size)}</small></span><button type="button" data-i="${i}">받기</button></li>`).join('');
+    $('#iZip').classList.toggle('hidden', iResults.length < 2);
+    $('#iOut').classList.remove('hidden'); $('#iMsg').textContent = '다 됐습니다. 받기를 누르세요.';
+    $('#iOut').scrollIntoView({ behavior: 'smooth', block: 'start' });
+  } catch (e) { $('#iMsg').textContent = ''; toast(e.message || '변환하지 못했습니다'); }
+  iBusy = false; $('#iGo').disabled = false;
+});
+$('#iResult').addEventListener('click', e => { const b = e.target.closest('button[data-i]'); if (b) { const r = iResults[+b.dataset.i]; download(r.blob, r.name); } });
+$('#iZip').addEventListener('click', async () => { if (iResults.length < 2) return; const ent = []; for (const r of iResults) ent.push([r.name, new Uint8Array(await r.blob.arrayBuffer())]); download(zipStore(ent, 'application/zip'), baseName(iFiles[0].name) + '_변환.zip'); });
+
 /* ---- 이벤트 ---- */
 const drop = $('#drop');
-$('#file').addEventListener('change', e => { openFile(e.target.files[0]); e.target.value = ''; });
+$('#file').addEventListener('change', e => { routeFiles(e.target.files); e.target.value = ''; });
 ['dragenter', 'dragover'].forEach(ev => drop.addEventListener(ev, e => { e.preventDefault(); drop.classList.add('over'); }));
 ['dragleave', 'drop'].forEach(ev => drop.addEventListener(ev, e => { e.preventDefault(); drop.classList.remove('over'); }));
-drop.addEventListener('drop', e => openFile(e.dataTransfer.files[0]));
+drop.addEventListener('drop', e => routeFiles(e.dataTransfer.files));
 drop.addEventListener('keydown', e => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); $('#file').click(); } });
 $('#convert').addEventListener('click', convert);
 $('#stop').addEventListener('click', () => { stopFlag = true; if (ocr) { ocr.stop(); ocr = null; } setStatus('멈추는 중…', 0); });

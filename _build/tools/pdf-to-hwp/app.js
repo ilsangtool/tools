@@ -285,12 +285,124 @@ function showImages(kind, pages){
 $('#imgList').addEventListener('click', e => { const b = e.target.closest('button'); if (!b) return; const r = imgResults[+b.dataset.i]; download(new Blob([r.bytes], { type: r.type }), r.name); });
 $('#imgZip').addEventListener('click', () => imgResults.length && download(zipStore(imgResults.map(r => [r.name, r.bytes]), 'application/zip'), `${fileName}_이미지.zip`));
 
+/* =========================================================
+   이미지 → PDF·다른 이미지 (이 기기 안에서, 서버로 보내지 않음)
+   ========================================================= */
+const isImg = f => /^image\//i.test(f.type) || /\.(jpe?g|png|webp|gif|bmp|heic|heif|avif)$/i.test(f.name);
+let iFiles = [], iResults = [], iBusy = false;
+function routeFiles(list){
+  const all = [...(list || [])]; if (!all.length) return;
+  const imgs = all.filter(isImg), pdfs = all.filter(isPdf);
+  if (imgs.length) { if (pdfs.length) toast('PDF와 이미지는 따로 넣어 주세요. 이미지만 넣었습니다'); addImages(imgs); return; }
+  if (pdfs.length) { iFiles = []; iShow(false); openFile(pdfs[0]); if (pdfs.length > 1) toast('PDF는 한 번에 한 개씩 바꿉니다. 여러 PDF를 하나로 만들려면 「PDF 합치기」를 쓰세요'); return; }
+  toast('PDF나 이미지 파일만 넣을 수 있습니다');
+}
+function iShow(on){
+  $('#iCard').classList.toggle('hidden', !on); if (!on) $('#iOut').classList.add('hidden');
+  if (on) ['#fileCard', '#resultCard', '#imgOut'].forEach(id => { const e = $(id); if (e) e.classList.add('hidden'); });
+}
+function decodeImg(f){
+  return new Promise((ok, no) => {
+    const url = URL.createObjectURL(f), im = new Image();
+    im.onload = () => ok({ im, url }); im.onerror = () => { URL.revokeObjectURL(url); no(new Error(/heic|heif/i.test(f.name + f.type) ? 'HEIC 사진을 이 브라우저가 열지 못합니다 (아이폰은 설정 → 카메라 → 포맷 → 높은 호환성)' : '이미지를 열지 못했습니다')); };
+    im.src = url;
+  });
+}
+async function addImages(list){
+  if (busy || iBusy) return;
+  iShow(true);
+  for (const f of list) {
+    try { const { im, url } = await decodeImg(f); iFiles.push({ id: Math.random().toString(36).slice(2), f, name: f.name, size: f.size, w: im.naturalWidth, h: im.naturalHeight, im, url }); }
+    catch (e) { toast(`${f.name}: ${e.message}`); }
+  }
+  if (!iFiles.length) iShow(false);
+  iRender();
+}
+function iRender(){
+  $('#iOut').classList.add('hidden'); iResults = [];
+  $('#iCount').textContent = iFiles.length ? `${iFiles.length}장` : '';
+  $('#iList').innerHTML = iFiles.map((m, i) => `<li><b>${i + 1}</b><img src="${m.url}" alt=""><span class="nm">${esc(m.name)}<small>${m.w}×${m.h} · ${mb(m.size)}</small></span>
+    <button type="button" class="ghost" data-a="up" data-i="${i}" aria-label="위로" ${i ? '' : 'disabled'}>위</button><button type="button" class="ghost" data-a="dn" data-i="${i}" aria-label="아래로" ${i < iFiles.length - 1 ? '' : 'disabled'}>아래</button><button type="button" class="ghost" data-a="del" data-i="${i}">빼기</button></li>`).join('');
+  if (!iFiles.length) iShow(false);
+  iOpts();
+}
+function iFmt(){ const r = $('input[name=ifmt]:checked'); return r ? r.value : ''; }
+function iOpts(){
+  const f = iFmt();
+  $('#iPdfOpts').classList.toggle('hidden', !/^pdf/.test(f)); $('#iImgOpts').classList.toggle('hidden', !f || /^pdf/.test(f));
+  $('#iGo').disabled = !iFiles.length || !f;
+  $('#iMsg').textContent = !f ? '바꿀 형식을 먼저 고르세요.' : '';
+}
+$('#iFmtGroup').addEventListener('change', () => { iOpts(); $('#iOut').classList.add('hidden'); });
+$('#iCard').addEventListener('change', e => { if (e.target.tagName === 'SELECT') $('#iOut').classList.add('hidden'); });
+$('#iList').addEventListener('click', e => {
+  const b = e.target.closest('button'); if (!b) return; const i = +b.dataset.i;
+  if (b.dataset.a === 'del') { URL.revokeObjectURL(iFiles[i].url); iFiles.splice(i, 1); }
+  else { const j = b.dataset.a === 'up' ? i - 1 : i + 1; [iFiles[i], iFiles[j]] = [iFiles[j], iFiles[i]]; }
+  iRender();
+});
+$('#iSort').addEventListener('click', () => { iFiles.sort((a, b) => a.name.localeCompare(b.name, 'ko', { numeric: true })); iRender(); });
+$('#iClear').addEventListener('click', () => { iFiles.forEach(m => URL.revokeObjectURL(m.url)); iFiles = []; iRender(); });
+// 이미지를 캔버스에 그려 원하는 형식으로 (사진 방향 정보는 브라우저가 그릴 때 반영)
+function drawTo(m, max, mime, q, white){
+  let w = m.w, h = m.h; if (max && Math.max(w, h) > max) { const k = max / Math.max(w, h); w = Math.round(w * k); h = Math.round(h * k); }
+  const c = document.createElement('canvas'); c.width = w; c.height = h; const g = c.getContext('2d');
+  if (white) { g.fillStyle = '#fff'; g.fillRect(0, 0, w, h); }
+  g.imageSmoothingQuality = 'high'; g.drawImage(m.im, 0, 0, w, h);
+  return new Promise((ok, no) => c.toBlob(b => b ? ok(b) : no(new Error('이미지를 만들지 못했습니다')), mime, q));
+}
+const baseName = n => n.replace(/\.[^.]+$/, '');
+async function imgPdf(Lib, items){
+  const doc = await Lib.PDFDocument.create(), mm = 72 / 25.4;
+  const qual = $('#iQual').value, max = { hi: 0, mid: 2400, lo: 1600 }[qual], q = { hi: 0.92, mid: 0.82, lo: 0.7 }[qual];
+  const size = $('#iPage').value, orient = $('#iOrient').value, mar = (+$('#iMargin').value) * mm;
+  for (const m of items) {
+    const png = /png|gif/i.test(m.f.type) && qual === 'hi'; // 그림·투명 배경은 PNG로 선명하게, 사진은 JPG로 작게
+    const blob = await drawTo(m, max, png ? 'image/png' : 'image/jpeg', q, !png);
+    const bytes = new Uint8Array(await blob.arrayBuffer()), img = png ? await doc.embedPng(bytes) : await doc.embedJpg(bytes);
+    let pw, ph;
+    if (size === 'fit') { pw = m.w * 0.75 + mar * 2; ph = m.h * 0.75 + mar * 2; } // 96dpi 기준 원래 크기
+    else { const [a, b] = size === 'letter' ? [612, 792] : [595.28, 841.89]; const land = orient === 'l' || (orient === 'auto' && m.w > m.h); pw = land ? b : a; ph = land ? a : b; }
+    const page = doc.addPage([pw, ph]), aw = pw - mar * 2, ah = ph - mar * 2, k = Math.min(aw / m.w, ah / m.h), dw = m.w * k, dh = m.h * k;
+    page.drawImage(img, { x: (pw - dw) / 2, y: (ph - dh) / 2, width: dw, height: dh });
+  }
+  doc.setTitle(baseName(items[0].name)); doc.setProducer('일상툴'); doc.setCreator('일상툴 PDF 도구');
+  return new Blob([await doc.save()], { type: 'application/pdf' });
+}
+$('#iGo').addEventListener('click', async () => {
+  const f = iFmt(); if (!f || !iFiles.length || iBusy) return;
+  iBusy = true; $('#iGo').disabled = true; iResults = [];
+  try {
+    if (/^pdf/.test(f)) {
+      $('#iMsg').textContent = 'PDF 만드는 중…';
+      const Lib = await loadPdfLib();
+      if (f === 'pdf') iResults.push({ name: (iFiles.length > 1 ? baseName(iFiles[0].name) + `_외${iFiles.length - 1}장` : baseName(iFiles[0].name)) + '.pdf', blob: await imgPdf(Lib, iFiles), pages: iFiles.length });
+      else for (const [k, m] of iFiles.entries()) { $('#iMsg').textContent = `PDF 만드는 중… ${k + 1}/${iFiles.length}`; iResults.push({ name: baseName(m.name) + '.pdf', blob: await imgPdf(Lib, [m]), pages: 1 }); }
+    } else {
+      const mime = { jpg: 'image/jpeg', png: 'image/png', webp: 'image/webp' }[f], max = +$('#iMax').value, q = +$('#iJq').value;
+      for (const [k, m] of iFiles.entries()) {
+        $('#iMsg').textContent = `바꾸는 중… ${k + 1}/${iFiles.length}`;
+        const b = await drawTo(m, max, mime, q, f === 'jpg');
+        if (f === 'webp' && b.type !== 'image/webp') throw new Error('이 브라우저는 WEBP 저장을 지원하지 않습니다. JPG나 PNG를 고르세요');
+        iResults.push({ name: baseName(m.name) + '.' + f, blob: b });
+      }
+    }
+    $('#iResult').innerHTML = iResults.map((r, i) => `<li><span class="nm">${esc(r.name)}<small>${r.pages ? r.pages + '쪽 · ' : ''}${mb(r.blob.size)}</small></span><button type="button" data-i="${i}">받기</button></li>`).join('');
+    $('#iZip').classList.toggle('hidden', iResults.length < 2);
+    $('#iOut').classList.remove('hidden'); $('#iMsg').textContent = '다 됐습니다. 받기를 누르세요.';
+    $('#iOut').scrollIntoView({ behavior: 'smooth', block: 'start' });
+  } catch (e) { $('#iMsg').textContent = ''; toast(e.message || '변환하지 못했습니다'); }
+  iBusy = false; $('#iGo').disabled = false;
+});
+$('#iResult').addEventListener('click', e => { const b = e.target.closest('button[data-i]'); if (b) { const r = iResults[+b.dataset.i]; download(r.blob, r.name); } });
+$('#iZip').addEventListener('click', async () => { if (iResults.length < 2) return; const ent = []; for (const r of iResults) ent.push([r.name, new Uint8Array(await r.blob.arrayBuffer())]); download(zipStore(ent, 'application/zip'), baseName(iFiles[0].name) + '_변환.zip'); });
+
 /* ---- 이벤트 ---- */
 const drop = $('#drop');
-$('#file').addEventListener('change', e => { openFile(e.target.files[0]); e.target.value = ''; });
+$('#file').addEventListener('change', e => { routeFiles(e.target.files); e.target.value = ''; });
 ['dragenter', 'dragover'].forEach(ev => drop.addEventListener(ev, e => { e.preventDefault(); drop.classList.add('over'); }));
 ['dragleave', 'drop'].forEach(ev => drop.addEventListener(ev, e => { e.preventDefault(); drop.classList.remove('over'); }));
-drop.addEventListener('drop', e => openFile(e.dataTransfer.files[0]));
+drop.addEventListener('drop', e => routeFiles(e.dataTransfer.files));
 drop.addEventListener('keydown', e => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); $('#file').click(); } });
 $('#convert').addEventListener('click', convert);
 $('#stop').addEventListener('click', () => { stopFlag = true; if (ocr) { ocr.stop(); ocr = null; } setStatus('멈추는 중…', 0); });
