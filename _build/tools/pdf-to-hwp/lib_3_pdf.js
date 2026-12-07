@@ -145,6 +145,7 @@ self.onmessage = async (e) => {
       self.postMessage({ type: 'ready' });
     } else if (m.cmd === 'ocr') {
       M.FS.writeFile('/input', new Uint8Array(m.png));
+      api.SetVariable('tessedit_pageseg_mode', String(m.psm || 3));
       if (api.SetImageFile(1, 0) === 1) throw new Error('그림을 읽지 못했습니다');
       api.Recognize(null);
       let tsv; try { tsv = api.GetTSVText(); } catch (_) { tsv = api.GetTSVText(0); }
@@ -172,10 +173,10 @@ class OCR {
     this.w.postMessage({ cmd: 'init', base: VENDOR + 'tesseract/', simd: WebAssembly.validate(SIMD_TEST) });
     return this.ready;
   }
-  async recognize(png){
+  async recognize(png, psm){
     await this.start();
     const id = ++this.n;
-    return new Promise((ok, no) => { this.wait[id] = { ok, no }; this.w.postMessage({ cmd: 'ocr', id, png }, [png]); });
+    return new Promise((ok, no) => { this.wait[id] = { ok, no }; this.w.postMessage({ cmd: 'ocr', id, png, psm: psm || 3 }, [png]); });
   }
   stop(){ if (this.w) this.w.terminate(); this.w = null; this.ready = null; }
 }
@@ -225,7 +226,15 @@ function imageSegments(cv, s){
   const segs = [];
   scan(w, h, (y, x) => dark[y * w + x], minH).forEach(g => segs.push({ x1: g.s / s, x2: g.e / s, y1: g.at / s, y2: g.at / s }));
   scan(h, w, (x, y) => dark[y * w + x], minV).forEach(g => segs.push({ x1: g.at / s, x2: g.at / s, y1: g.s / s, y2: g.e / s }));
-  return segs;
+  // 큰 글자의 세로·가로 획을 표 선으로 잘못 보지 않게: 세로선은 긴 가로선 2개 이상과 만나야 표 선,
+  // 가로선은 폭의 30% 이상이거나 표 세로선 2개 이상과 만나야 표 선 (예전엔 'ㅣ' 같은 획이 지워져 글자 인식이 깨졌음)
+  const W = w / s, tol = 3, len = g => Math.abs(g.x2 - g.x1) + Math.abs(g.y2 - g.y1);
+  const H = segs.filter(g => g.y1 === g.y2), V = segs.filter(g => g.x1 === g.x2);
+  const meet = (hh, vv) => vv.x1 >= Math.min(hh.x1, hh.x2) - tol && vv.x1 <= Math.max(hh.x1, hh.x2) + tol && hh.y1 >= Math.min(vv.y1, vv.y2) - tol && hh.y1 <= Math.max(vv.y1, vv.y2) + tol;
+  const Hc = H.filter(g => len(g) >= Math.max(minH / s, W * 0.08));
+  const Vk = V.filter(v => Hc.filter(hh => meet(hh, v)).length >= 2);
+  const Hk = H.filter(hh => len(hh) >= W * 0.3 || Vk.filter(v => meet(hh, v)).length >= 2);
+  return Hk.concat(Vk);
 }
 
 /* 표 선을 지워 글자 인식이 칸 속 글자를 놓치지 않게 함 */
@@ -255,3 +264,18 @@ function tsvRuns(tsv, s){
   }
   return { runs, conf: confs.length ? confs.reduce((a, b) => a + b, 0) / confs.length : 0 };
 }
+
+/* 글자 인식이 놓친 부분 비율: 어두운 점 가운데 인식된 단어 상자 밖에 있는 비율 (자동 쪽 나누기가 글줄을 빠뜨렸는지 보려고) */
+function missedInk(cv, tsv){
+  const w = cv.width, h = cv.height, d = cv.getContext('2d').getImageData(0, 0, w, h).data, st = 3;
+  const boxes = [];
+  for (const line of tsv.split('\n')) { const c = line.split('\t'); if (c.length >= 12 && c[0] === '5' && (c[11] || '').trim()) boxes.push([+c[6] - 4, +c[7] - 4, +c[6] + +c[8] + 4, +c[7] + +c[9] + 4]); }
+  let dark = 0, out = 0;
+  for (let y = 0; y < h; y += st) for (let x = 0; x < w; x += st) {
+    const i = (y * w + x) * 4; if (d[i] * 0.3 + d[i + 1] * 0.59 + d[i + 2] * 0.11 >= 140) continue;
+    dark++; if (!boxes.some(b => x >= b[0] && x <= b[2] && y >= b[1] && y <= b[3])) out++;
+  }
+  return dark ? out / dark : 0;
+}
+// 단어 점수: 믿을 만한(60점 이상) 글자 수
+function ocrScore(tsv){ let n = 0; for (const line of tsv.split('\n')) { const c = line.split('\t'); if (c.length >= 12 && c[0] === '5' && +c[10] >= 60) n += (c[11] || '').trim().length; } return n; }

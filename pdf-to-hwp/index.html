@@ -331,6 +331,20 @@
       <label><input type="radio" name="ifmt" value="jpg"><span><b>JPG</b><small>용량 작게 · 사진에 알맞음</small></span></label>
       <label><input type="radio" name="ifmt" value="png"><span><b>PNG</b><small>화질 그대로 · 투명 배경 유지</small></span></label>
       <label><input type="radio" name="ifmt" value="webp"><span><b>WEBP</b><small>웹용 · 가장 작게</small></span></label>
+      <label><input type="radio" name="ifmt" value="hwpx"><span><b>한글</b><small>.hwpx</small></span></label>
+      <label><input type="radio" name="ifmt" value="docx"><span><b>워드</b><small>.docx</small></span></label>
+      <label><input type="radio" name="ifmt" value="xlsx"><span><b>엑셀</b><small>.xlsx</small></span></label>
+      <label><input type="radio" name="ifmt" value="pptx"><span><b>파워포인트</b><small>.pptx · 사진마다 한 장</small></span></label>
+      <label><input type="radio" name="ifmt" value="txt"><span><b>텍스트</b><small>.txt · 사진 속 글자만</small></span></label>
+    </div>
+    <div id="iDocOpts" class="hidden">
+      <h2 style="margin-top:16px"><span class="num">3</span>문서에 담을 내용</h2>
+      <select id="iDocMode" aria-label="문서에 담을 내용">
+        <option value="pic">사진 그대로 넣기 — 모양은 원본과 같고, 글자는 고칠 수 없음</option>
+        <option value="ocr">글자 인식 — 사진 속 글자·표를 고칠 수 있는 문서로</option>
+        <option value="both">사진 + 인식한 글자 — 사진 다음 쪽에 글자</option>
+      </select>
+      <p class="hint" id="iDocHint"></p>
     </div>
 
     <div id="iPdfOpts" class="hidden">
@@ -352,7 +366,7 @@
       </div>
       <p class="hint">투명한 부분은 JPG로 바꾸면 흰색이 됩니다.</p>
     </div>
-    <div class="actions"><button type="button" id="iGo">변환 시작</button></div>
+    <div class="actions"><button type="button" id="iGo">변환 시작</button><button type="button" class="ghost hidden" id="iStop">멈추기</button></div>
     <p class="hint" id="iMsg"></p>
   </section>
 
@@ -774,6 +788,7 @@ function docPlainText(blocks){
   const out = [];
   const pt = p => p.runs.map(r => r.t).join('');
   for (const b of blocks) {
+    if (b.type === 'pic') continue;
     if (b.pb && out.length) out.push('');
     if (b.type === 'p') out.push(pt(b));
     else {
@@ -853,10 +868,30 @@ function makeHwpx(blocks, title, page){
     });
     return x + '</hp:tbl>';
   }
-  const body = [];
+  const body = [], bins = [];
+  // 그림 (사진을 한글로): 본문 폭·높이에 맞춰 줄이고 글자처럼 취급해 가운데 놓음
+  function picXml(b){
+    const k = bins.length + 1, id = 'image' + k, ext = b.ext === 'png' ? 'png' : 'jpg';
+    bins.push({ id, path: `BinData/${id}.${ext}`, ext, bytes: b.bytes });
+    const PGH = PG ? PG.H - PG.t - PG.b : 70000, maxW = TEXT_W, maxH = PGH - 1400; // 아래 여유 (다음 쪽으로 밀리지 않게)
+    const s0 = Math.min(maxW / (b.w * 75), maxH / (b.h * 75), 1);
+    const W = Math.max(100, Math.round(b.w * 75 * s0)), H = Math.max(100, Math.round(b.h * 75 * s0)), OW = b.w * 75, OH = b.h * 75;
+    return `<hp:pic id="${1900000000 + k}" zOrder="${k}" numberingType="PICTURE" textWrap="TOP_AND_BOTTOM" textFlow="BOTH_SIDES" lock="0" dropcapstyle="None" href="" groupLevel="0" instid="${900000000 + k}" reverse="0">` +
+      `<hp:offset x="0" y="0"/><hp:orgSz width="${W}" height="${H}"/><hp:curSz width="${W}" height="${H}"/><hp:flip horizontal="0" vertical="0"/>` +
+      `<hp:rotationInfo angle="0" centerX="${Math.round(W / 2)}" centerY="${Math.round(H / 2)}" rotateimage="1"/>` +
+      `<hp:renderingInfo><hc:transMatrix e1="1" e2="0" e3="0" e4="0" e5="1" e6="0"/><hc:scaMatrix e1="1" e2="0" e3="0" e4="0" e5="1" e6="0"/><hc:rotMatrix e1="1" e2="0" e3="0" e4="0" e5="1" e6="0"/></hp:renderingInfo>` +
+      `<hp:imgRect><hc:pt0 x="0" y="0"/><hc:pt1 x="${W}" y="0"/><hc:pt2 x="${W}" y="${H}"/><hc:pt3 x="0" y="${H}"/></hp:imgRect>` +
+      `<hp:imgClip left="0" right="${OW}" top="0" bottom="${OH}"/><hp:inMargin left="0" right="0" top="0" bottom="0"/><hp:imgDim dimwidth="${OW}" dimheight="${OH}"/>` +
+      `<hc:img binaryItemIDRef="${id}" bright="0" contrast="0" effect="REAL_PIC" alpha="0"/><hp:effects/>` +
+      `<hp:sz width="${W}" widthRelTo="ABSOLUTE" height="${H}" heightRelTo="ABSOLUTE" protect="0"/>` +
+      `<hp:pos treatAsChar="1" affectLSpacing="0" flowWithText="1" allowOverlap="0" holdAnchorAndSO="0" vertRelTo="PARA" horzRelTo="COLUMN" vertAlign="TOP" horzAlign="LEFT" vertOffset="0" horzOffset="0"/>` +
+      `<hp:outMargin left="0" right="0" top="0" bottom="0"/></hp:pic>`;
+  }
   blocks.forEach((b, i) => {
     const first = i === 0;
-    if (b.type === 'p') {
+    if (b.type === 'pic') {
+      body.push(pOpen({ align: 'C' }, b.pb && !first) + (first ? B._secPrRun : '') + `<hp:run charPrIDRef="0">${picXml(b)}<hp:t/></hp:run></hp:p>`);
+    } else if (b.type === 'p') {
       body.push(pOpen(b, b.pb && !first) + (first ? B._secPrRun : '') + runsXml(b.runs) + '</hp:p>');
     } else {
       body.push(pOpen({ align: 'L' }, b.pb && !first) + (first ? B._secPrRun : '') + `<hp:run charPrIDRef="0">${tableXml(b)}<hp:t/></hp:run></hp:p>`);
@@ -878,7 +913,8 @@ function makeHwpx(blocks, title, page){
   const now = new Date().toISOString().replace(/\.\d+Z$/, 'Z');
   const hpf = B['Contents/content.hpf'].replace('<opf:title/>', `<opf:title>${xesc(title || '')}</opf:title>`)
     .replace(/(<opf:meta name="creator" content="text">)[^<]*/, '$1일상툴 PDF 변환').replace(/(<opf:meta name="CreatedDate" content="text">)[^<]*/, '$1' + now)
-    .replace(/(<opf:meta name="ModifiedDate" content="text">)[^<]*/, '$1' + now);
+    .replace(/(<opf:meta name="ModifiedDate" content="text">)[^<]*/, '$1' + now)
+    .replace('</opf:manifest>', bins.map(x => `<opf:item id="${x.id}" href="${x.path}" media-type="image/${x.ext}" isEmbeded="1"/>`).join('') + '</opf:manifest>');
   const preview = docPlainText(blocks).slice(0, 1000);
   return zipStore([
     ['mimetype', 'application/hwp+zip'],
@@ -890,7 +926,8 @@ function makeHwpx(blocks, title, page){
     ['META-INF/container.rdf', B['META-INF/container.rdf']],
     ['Contents/content.hpf', hpf],
     ['META-INF/container.xml', B['META-INF/container.xml']],
-    ['META-INF/manifest.xml', B['META-INF/manifest.xml']]
+    ['META-INF/manifest.xml', B['META-INF/manifest.xml']],
+    ...bins.map(x => [x.path, x.bytes])
   ], 'application/hwp+zip');
 }
 
@@ -937,19 +974,31 @@ function makeDocx(blocks, title, page){
     return x + '</w:tbl>';
   }
   let body = '';
+  const imgs = [];
+  function picP(b, pb){ // 그림: 본문 폭·높이에 맞춰 줄여 가운데
+    const k = imgs.length + 1, ext = b.ext === 'png' ? 'png' : 'jpeg'; imgs.push({ rid: 'rIdImg' + k, path: `media/image${k}.${ext === 'png' ? 'png' : 'jpg'}`, bytes: b.bytes });
+    const TW = TEXT_W / PT2TW, TH = (PG.H - PG.t - PG.b) / PT2TW - 14, s0 = Math.min(TW / (b.w * 0.75), TH / (b.h * 0.75), 1);
+    const cx = Math.round(b.w * 0.75 * s0 * 12700), cy = Math.round(b.h * 0.75 * s0 * 12700);
+    return `<w:p><w:pPr>${pb ? '<w:pageBreakBefore/>' : ''}<w:spacing w:before="0" w:after="0"/><w:jc w:val="center"/></w:pPr><w:r><w:drawing><wp:inline distT="0" distB="0" distL="0" distR="0"><wp:extent cx="${cx}" cy="${cy}"/><wp:docPr id="${k}" name="그림 ${k}"/>` +
+      `<wp:cNvGraphicFramePr><a:graphicFrameLocks xmlns:a="http://schemas.openxmlformats.org/drawingml/2006/main" noChangeAspect="1"/></wp:cNvGraphicFramePr><a:graphic xmlns:a="http://schemas.openxmlformats.org/drawingml/2006/main"><a:graphicData uri="http://schemas.openxmlformats.org/drawingml/2006/picture"><pic:pic xmlns:pic="http://schemas.openxmlformats.org/drawingml/2006/picture">` +
+      `<pic:nvPicPr><pic:cNvPr id="${k}" name="image${k}"/><pic:cNvPicPr/></pic:nvPicPr><pic:blipFill><a:blip r:embed="rIdImg${k}"/><a:stretch><a:fillRect/></a:stretch></pic:blipFill>` +
+      `<pic:spPr><a:xfrm><a:off x="0" y="0"/><a:ext cx="${cx}" cy="${cy}"/></a:xfrm><a:prstGeom prst="rect"><a:avLst/></a:prstGeom></pic:spPr></pic:pic></a:graphicData></a:graphic></wp:inline></w:drawing></w:r></w:p>`;
+  }
   blocks.forEach((b, i) => {
-    if (b.type === 'p') body += pXml(b, b.pb && i > 0);
+    if (b.type === 'pic') body += picP(b, b.pb && i > 0);
+    else if (b.type === 'p') body += pXml(b, b.pb && i > 0);
     else body += (b.pb && i > 0 ? '<w:p><w:r><w:br w:type="page"/></w:r></w:p>' : '') + tblXml(b) + '<w:p/>';
   });
-  const doc = `<?xml version="1.0" encoding="UTF-8" standalone="yes"?><w:document ${W}><w:body>${body}<w:sectPr><w:pgSz w:w="${PG.W}" w:h="${PG.H}"${PG.W > PG.H ? ' w:orient="landscape"' : ''}/><w:pgMar w:top="${PG.t}" w:right="${PG.r}" w:bottom="${PG.b}" w:left="${PG.l}" w:header="0" w:footer="0" w:gutter="0"/></w:sectPr></w:body></w:document>`;
+  const doc = `<?xml version="1.0" encoding="UTF-8" standalone="yes"?><w:document ${W} xmlns:wp="http://schemas.openxmlformats.org/drawingml/2006/wordprocessingDrawing"><w:body>${body}<w:sectPr><w:pgSz w:w="${PG.W}" w:h="${PG.H}"${PG.W > PG.H ? ' w:orient="landscape"' : ''}/><w:pgMar w:top="${PG.t}" w:right="${PG.r}" w:bottom="${PG.b}" w:left="${PG.l}" w:header="0" w:footer="0" w:gutter="0"/></w:sectPr></w:body></w:document>`;
   const styles = `<?xml version="1.0" encoding="UTF-8" standalone="yes"?><w:styles ${W}><w:docDefaults><w:rPrDefault><w:rPr><w:rFonts w:ascii="맑은 고딕" w:eastAsia="맑은 고딕" w:hAnsi="맑은 고딕" w:cs="맑은 고딕"/><w:sz w:val="20"/><w:szCs w:val="20"/><w:lang w:val="en-US" w:eastAsia="ko-KR"/></w:rPr></w:rPrDefault><w:pPrDefault><w:pPr><w:spacing w:after="0"/></w:pPr></w:pPrDefault></w:docDefaults><w:style w:type="paragraph" w:default="1" w:styleId="Normal"><w:name w:val="Normal"/></w:style><w:style w:type="table" w:default="1" w:styleId="TableNormal"><w:name w:val="Normal Table"/><w:tblPr><w:tblCellMar><w:left w:w="108" w:type="dxa"/><w:right w:w="108" w:type="dxa"/></w:tblCellMar></w:tblPr></w:style></w:styles>`;
   const now = new Date().toISOString().replace(/\.\d+Z$/, 'Z');
   return zipStore([
-    ['[Content_Types].xml', '<?xml version="1.0" encoding="UTF-8" standalone="yes"?><Types xmlns="http://schemas.openxmlformats.org/package/2006/content-types"><Default Extension="rels" ContentType="application/vnd.openxmlformats-package.relationships+xml"/><Default Extension="xml" ContentType="application/xml"/><Override PartName="/word/document.xml" ContentType="application/vnd.openxmlformats-officedocument.wordprocessingml.document.main+xml"/><Override PartName="/word/styles.xml" ContentType="application/vnd.openxmlformats-officedocument.wordprocessingml.styles+xml"/><Override PartName="/docProps/core.xml" ContentType="application/vnd.openxmlformats-package.core-properties+xml"/></Types>'],
+    ['[Content_Types].xml', '<?xml version="1.0" encoding="UTF-8" standalone="yes"?><Types xmlns="http://schemas.openxmlformats.org/package/2006/content-types"><Default Extension="rels" ContentType="application/vnd.openxmlformats-package.relationships+xml"/><Default Extension="xml" ContentType="application/xml"/><Default Extension="png" ContentType="image/png"/><Default Extension="jpg" ContentType="image/jpeg"/><Override PartName="/word/document.xml" ContentType="application/vnd.openxmlformats-officedocument.wordprocessingml.document.main+xml"/><Override PartName="/word/styles.xml" ContentType="application/vnd.openxmlformats-officedocument.wordprocessingml.styles+xml"/><Override PartName="/docProps/core.xml" ContentType="application/vnd.openxmlformats-package.core-properties+xml"/></Types>'],
     ['_rels/.rels', '<?xml version="1.0" encoding="UTF-8" standalone="yes"?><Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships"><Relationship Id="rId1" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/officeDocument" Target="word/document.xml"/><Relationship Id="rId2" Type="http://schemas.openxmlformats.org/package/2006/relationships/metadata/core-properties" Target="docProps/core.xml"/></Relationships>'],
-    ['word/_rels/document.xml.rels', '<?xml version="1.0" encoding="UTF-8" standalone="yes"?><Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships"><Relationship Id="rId1" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/styles" Target="styles.xml"/></Relationships>'],
+    ['word/_rels/document.xml.rels', '<?xml version="1.0" encoding="UTF-8" standalone="yes"?><Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships"><Relationship Id="rId1" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/styles" Target="styles.xml"/>' + imgs.map(x => `<Relationship Id="${x.rid}" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/image" Target="${x.path}"/>`).join('') + '</Relationships>'],
     ['word/document.xml', doc],
     ['word/styles.xml', styles],
+    ...imgs.map(x => ['word/' + x.path, x.bytes]),
     ['docProps/core.xml', `<?xml version="1.0" encoding="UTF-8" standalone="yes"?><cp:coreProperties xmlns:cp="http://schemas.openxmlformats.org/package/2006/metadata/core-properties" xmlns:dc="http://purl.org/dc/elements/1.1/" xmlns:dcterms="http://purl.org/dc/terms/" xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"><dc:title>${xesc(title || '')}</dc:title><dc:creator>일상툴 PDF 변환</dc:creator><dcterms:created xsi:type="dcterms:W3CDTF">${now}</dcterms:created></cp:coreProperties>`]
   ], 'application/vnd.openxmlformats-officedocument.wordprocessingml.document');
 }
@@ -1008,7 +1057,7 @@ function groupLines(runs){
           const n = Math.max(2, Math.floor(gap / (sz * spaceEm(r.ff || prev.ff || '맑은 고딕'))) - 1);
           t = GAP.repeat(n) + t.replace(/^\s+/, '');
           if (/\s$/.test(prev.t) && out.length) out[out.length - 1].t = out[out.length - 1].t.replace(/\s+$/, '');
-        } else if (gap > sz * (r.ocr ? (/[A-Za-z0-9.,%)]$/.test(prev.t) && /^[A-Za-z0-9(]/.test(t) ? 0.12 : 0.4) : 0.22) && !/\s$/.test(prev.t) && !/^\s/.test(t)) t = ' ' + t;
+        } else if (gap > sz * (r.ocr ? (/[A-Za-z0-9.,%)]$/.test(prev.t) && /^[A-Za-z0-9(]/.test(t) ? 0.12 : 0.3) : 0.22) && !/\s$/.test(prev.t) && !/^\s/.test(t)) t = ' ' + t;
       }
       const last = out[out.length - 1];
       if (last && last.b === r.b && last.ff === r.ff && Math.abs(last.sz - r.sz) < 0.6) last.t += t;
@@ -1450,6 +1499,7 @@ self.onmessage = async (e) => {
       self.postMessage({ type: 'ready' });
     } else if (m.cmd === 'ocr') {
       M.FS.writeFile('/input', new Uint8Array(m.png));
+      api.SetVariable('tessedit_pageseg_mode', String(m.psm || 3));
       if (api.SetImageFile(1, 0) === 1) throw new Error('그림을 읽지 못했습니다');
       api.Recognize(null);
       let tsv; try { tsv = api.GetTSVText(); } catch (_) { tsv = api.GetTSVText(0); }
@@ -1477,10 +1527,10 @@ class OCR {
     this.w.postMessage({ cmd: 'init', base: VENDOR + 'tesseract/', simd: WebAssembly.validate(SIMD_TEST) });
     return this.ready;
   }
-  async recognize(png){
+  async recognize(png, psm){
     await this.start();
     const id = ++this.n;
-    return new Promise((ok, no) => { this.wait[id] = { ok, no }; this.w.postMessage({ cmd: 'ocr', id, png }, [png]); });
+    return new Promise((ok, no) => { this.wait[id] = { ok, no }; this.w.postMessage({ cmd: 'ocr', id, png, psm: psm || 3 }, [png]); });
   }
   stop(){ if (this.w) this.w.terminate(); this.w = null; this.ready = null; }
 }
@@ -1530,7 +1580,15 @@ function imageSegments(cv, s){
   const segs = [];
   scan(w, h, (y, x) => dark[y * w + x], minH).forEach(g => segs.push({ x1: g.s / s, x2: g.e / s, y1: g.at / s, y2: g.at / s }));
   scan(h, w, (x, y) => dark[y * w + x], minV).forEach(g => segs.push({ x1: g.at / s, x2: g.at / s, y1: g.s / s, y2: g.e / s }));
-  return segs;
+  // 큰 글자의 세로·가로 획을 표 선으로 잘못 보지 않게: 세로선은 긴 가로선 2개 이상과 만나야 표 선,
+  // 가로선은 폭의 30% 이상이거나 표 세로선 2개 이상과 만나야 표 선 (예전엔 'ㅣ' 같은 획이 지워져 글자 인식이 깨졌음)
+  const W = w / s, tol = 3, len = g => Math.abs(g.x2 - g.x1) + Math.abs(g.y2 - g.y1);
+  const H = segs.filter(g => g.y1 === g.y2), V = segs.filter(g => g.x1 === g.x2);
+  const meet = (hh, vv) => vv.x1 >= Math.min(hh.x1, hh.x2) - tol && vv.x1 <= Math.max(hh.x1, hh.x2) + tol && hh.y1 >= Math.min(vv.y1, vv.y2) - tol && hh.y1 <= Math.max(vv.y1, vv.y2) + tol;
+  const Hc = H.filter(g => len(g) >= Math.max(minH / s, W * 0.08));
+  const Vk = V.filter(v => Hc.filter(hh => meet(hh, v)).length >= 2);
+  const Hk = H.filter(hh => len(hh) >= W * 0.3 || Vk.filter(v => meet(hh, v)).length >= 2);
+  return Hk.concat(Vk);
 }
 
 /* 표 선을 지워 글자 인식이 칸 속 글자를 놓치지 않게 함 */
@@ -1560,6 +1618,21 @@ function tsvRuns(tsv, s){
   }
   return { runs, conf: confs.length ? confs.reduce((a, b) => a + b, 0) / confs.length : 0 };
 }
+
+/* 글자 인식이 놓친 부분 비율: 어두운 점 가운데 인식된 단어 상자 밖에 있는 비율 (자동 쪽 나누기가 글줄을 빠뜨렸는지 보려고) */
+function missedInk(cv, tsv){
+  const w = cv.width, h = cv.height, d = cv.getContext('2d').getImageData(0, 0, w, h).data, st = 3;
+  const boxes = [];
+  for (const line of tsv.split('\n')) { const c = line.split('\t'); if (c.length >= 12 && c[0] === '5' && (c[11] || '').trim()) boxes.push([+c[6] - 4, +c[7] - 4, +c[6] + +c[8] + 4, +c[7] + +c[9] + 4]); }
+  let dark = 0, out = 0;
+  for (let y = 0; y < h; y += st) for (let x = 0; x < w; x += st) {
+    const i = (y * w + x) * 4; if (d[i] * 0.3 + d[i + 1] * 0.59 + d[i + 2] * 0.11 >= 140) continue;
+    dark++; if (!boxes.some(b => x >= b[0] && x <= b[2] && y >= b[1] && y <= b[3])) out++;
+  }
+  return dark ? out / dark : 0;
+}
+// 단어 점수: 믿을 만한(60점 이상) 글자 수
+function ocrScore(tsv){ let n = 0; for (const line of tsv.split('\n')) { const c = line.split('\t'); if (c.length >= 12 && c[0] === '5' && +c[10] >= 60) n += (c[11] || '').trim().length; } return n; }
 
 /* ===== 보안(암호)이 걸린 PDF 풀기 — 나누기·합치기용 =====
    PDF 표준 보안 처리기(Standard Security Handler)를 그대로 구현: RC4 40·128비트(R2~R4), AES-128(R4), AES-256(R5·R6).
@@ -1935,6 +2008,7 @@ function makePptx(pages, title, lineH){ // pages: [{W, H, blocks}] — W·H는 p
 }
 
 function pptxPackage(slides, SW, SH, title){
+  const media = slides.map(x => (typeof x === 'string' ? [] : x.media || [])); slides = slides.map(x => typeof x === 'string' ? x : x.xml);
   const NS = 'xmlns:a="http://schemas.openxmlformats.org/drawingml/2006/main" xmlns:r="http://schemas.openxmlformats.org/officeDocument/2006/relationships" xmlns:p="http://schemas.openxmlformats.org/presentationml/2006/main"';
   const REL = 'http://schemas.openxmlformats.org/officeDocument/2006/relationships';
   const emptyTree = '<p:cSld><p:spTree><p:nvGrpSpPr><p:cNvPr id="1" name=""/><p:cNvGrpSpPr/><p:nvPr/></p:nvGrpSpPr><p:grpSpPr><a:xfrm><a:off x="0" y="0"/><a:ext cx="0" cy="0"/><a:chOff x="0" y="0"/><a:chExt cx="0" cy="0"/></a:xfrm></p:grpSpPr></p:spTree></p:cSld>';
@@ -1943,7 +2017,7 @@ function pptxPackage(slides, SW, SH, title){
   const layout = `<?xml version="1.0" encoding="UTF-8" standalone="yes"?><p:sldLayout ${NS} type="blank" preserve="1">${emptyTree.replace('<p:cSld>', '<p:cSld name="빈 화면">')}<p:clrMapOvr><a:masterClrMapping/></p:clrMapOvr></p:sldLayout>`;
   const now = new Date().toISOString().replace(/\.\d+Z$/, 'Z');
   const files = [
-    ['[Content_Types].xml', '<?xml version="1.0" encoding="UTF-8" standalone="yes"?><Types xmlns="http://schemas.openxmlformats.org/package/2006/content-types"><Default Extension="rels" ContentType="application/vnd.openxmlformats-package.relationships+xml"/><Default Extension="xml" ContentType="application/xml"/><Override PartName="/ppt/presentation.xml" ContentType="application/vnd.openxmlformats-officedocument.presentationml.presentation.main+xml"/><Override PartName="/ppt/slideMasters/slideMaster1.xml" ContentType="application/vnd.openxmlformats-officedocument.presentationml.slideMaster+xml"/><Override PartName="/ppt/slideLayouts/slideLayout1.xml" ContentType="application/vnd.openxmlformats-officedocument.presentationml.slideLayout+xml"/><Override PartName="/ppt/theme/theme1.xml" ContentType="application/vnd.openxmlformats-officedocument.theme+xml"/>' +
+    ['[Content_Types].xml', '<?xml version="1.0" encoding="UTF-8" standalone="yes"?><Types xmlns="http://schemas.openxmlformats.org/package/2006/content-types"><Default Extension="rels" ContentType="application/vnd.openxmlformats-package.relationships+xml"/><Default Extension="xml" ContentType="application/xml"/><Default Extension="png" ContentType="image/png"/><Default Extension="jpg" ContentType="image/jpeg"/><Override PartName="/ppt/presentation.xml" ContentType="application/vnd.openxmlformats-officedocument.presentationml.presentation.main+xml"/><Override PartName="/ppt/slideMasters/slideMaster1.xml" ContentType="application/vnd.openxmlformats-officedocument.presentationml.slideMaster+xml"/><Override PartName="/ppt/slideLayouts/slideLayout1.xml" ContentType="application/vnd.openxmlformats-officedocument.presentationml.slideLayout+xml"/><Override PartName="/ppt/theme/theme1.xml" ContentType="application/vnd.openxmlformats-officedocument.theme+xml"/>' +
       slides.map((_, i) => `<Override PartName="/ppt/slides/slide${i + 1}.xml" ContentType="application/vnd.openxmlformats-officedocument.presentationml.slide+xml"/>`).join('') +
       '<Override PartName="/docProps/core.xml" ContentType="application/vnd.openxmlformats-package.core-properties+xml"/></Types>'],
     ['_rels/.rels', `<?xml version="1.0" encoding="UTF-8" standalone="yes"?><Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships"><Relationship Id="rId1" Type="${REL}/officeDocument" Target="ppt/presentation.xml"/><Relationship Id="rId2" Type="http://schemas.openxmlformats.org/package/2006/relationships/metadata/core-properties" Target="docProps/core.xml"/></Relationships>`],
@@ -1959,7 +2033,8 @@ function pptxPackage(slides, SW, SH, title){
     ['ppt/theme/theme1.xml', theme],
     ...slides.flatMap((x, i) => [
       [`ppt/slides/slide${i + 1}.xml`, x],
-      [`ppt/slides/_rels/slide${i + 1}.xml.rels`, `<?xml version="1.0" encoding="UTF-8" standalone="yes"?><Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships"><Relationship Id="rId1" Type="${REL}/slideLayout" Target="../slideLayouts/slideLayout1.xml"/></Relationships>`]
+      [`ppt/slides/_rels/slide${i + 1}.xml.rels`, `<?xml version="1.0" encoding="UTF-8" standalone="yes"?><Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships"><Relationship Id="rId1" Type="${REL}/slideLayout" Target="../slideLayouts/slideLayout1.xml"/>` + media[i].map(m => `<Relationship Id="${m.rid}" Type="${REL}/image" Target="../media/${m.path}"/>`).join('') + '</Relationships>'],
+      ...media[i].map(m => ['ppt/media/' + m.path, m.bytes])
     ]),
     ['docProps/core.xml', `<?xml version="1.0" encoding="UTF-8" standalone="yes"?><cp:coreProperties xmlns:cp="http://schemas.openxmlformats.org/package/2006/metadata/core-properties" xmlns:dc="http://purl.org/dc/elements/1.1/" xmlns:dcterms="http://purl.org/dc/terms/" xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"><dc:title>${xesc(title || '')}</dc:title><dc:creator>일상툴 PDF 변환</dc:creator><dcterms:created xsi:type="dcterms:W3CDTF">${now}</dcterms:created></cp:coreProperties>`]
   ];
@@ -1981,6 +2056,45 @@ async function renderAtDpi(page, dpi){
   return { cv, w: vp1.width, h: vp1.height };
 }
 const canvasBytes = (cv, type, q) => new Promise((ok, no) => cv.toBlob(b => b ? b.arrayBuffer().then(a => ok(new Uint8Array(a))) : no(new Error('그림을 만들지 못했습니다 (메모리 부족)')), type, q));
+
+/* ---- 사진 → 파워포인트: 사진마다 한 장, 슬라이드 크기는 첫 사진 비율 (긴 쪽 25.4cm) ---- */
+function makePicPptx(imgs, title){
+  const EMU_PX = 9525, L = 9144000, f = imgs[0], SW = f.w >= f.h ? L : Math.round(L * f.w / f.h), SH = f.w >= f.h ? Math.round(L * f.h / f.w) : L;
+  const NS = 'xmlns:a="http://schemas.openxmlformats.org/drawingml/2006/main" xmlns:r="http://schemas.openxmlformats.org/officeDocument/2006/relationships" xmlns:p="http://schemas.openxmlformats.org/presentationml/2006/main"';
+  const slides = imgs.map((m, i) => {
+    const k = Math.min(SW / m.w, SH / m.h), cx = Math.round(m.w * k), cy = Math.round(m.h * k), x = Math.round((SW - cx) / 2), y = Math.round((SH - cy) / 2), path = `image${i + 1}.${m.ext === 'png' ? 'png' : 'jpg'}`;
+    const xml = `<?xml version="1.0" encoding="UTF-8" standalone="yes"?><p:sld ${NS}><p:cSld><p:spTree><p:nvGrpSpPr><p:cNvPr id="1" name=""/><p:cNvGrpSpPr/><p:nvPr/></p:nvGrpSpPr><p:grpSpPr><a:xfrm><a:off x="0" y="0"/><a:ext cx="0" cy="0"/><a:chOff x="0" y="0"/><a:chExt cx="0" cy="0"/></a:xfrm></p:grpSpPr>` +
+      `<p:pic><p:nvPicPr><p:cNvPr id="2" name="그림 ${i + 1}"/><p:cNvPicPr><a:picLocks noChangeAspect="1"/></p:cNvPicPr><p:nvPr/></p:nvPicPr><p:blipFill><a:blip r:embed="rIdImg1"/><a:stretch><a:fillRect/></a:stretch></p:blipFill>` +
+      `<p:spPr><a:xfrm><a:off x="${x}" y="${y}"/><a:ext cx="${cx}" cy="${cy}"/></a:xfrm><a:prstGeom prst="rect"><a:avLst/></a:prstGeom></p:spPr></p:pic></p:spTree></p:cSld><p:clrMapOvr><a:masterClrMapping/></p:clrMapOvr></p:sld>`;
+    return { xml, media: [{ rid: 'rIdImg1', path, bytes: m.bytes }] };
+  });
+  return pptxPackage(slides, SW, SH, title);
+}
+
+/* ---- 사진 → 엑셀: 사진마다 시트 한 개, A1에 원래 크기(긴 쪽 최대 1600px)로 ---- */
+function makePicXlsx(imgs, title){
+  const REL = 'http://schemas.openxmlformats.org/officeDocument/2006/relationships', PR = 'http://schemas.openxmlformats.org/package/2006/relationships';
+  const files = [], n = imgs.length;
+  files.push(['[Content_Types].xml', '<?xml version="1.0" encoding="UTF-8" standalone="yes"?><Types xmlns="http://schemas.openxmlformats.org/package/2006/content-types"><Default Extension="rels" ContentType="application/vnd.openxmlformats-package.relationships+xml"/><Default Extension="xml" ContentType="application/xml"/><Default Extension="png" ContentType="image/png"/><Default Extension="jpg" ContentType="image/jpeg"/>' +
+    '<Override PartName="/xl/workbook.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.sheet.main+xml"/>' +
+    imgs.map((_, i) => `<Override PartName="/xl/worksheets/sheet${i + 1}.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.worksheet+xml"/><Override PartName="/xl/drawings/drawing${i + 1}.xml" ContentType="application/vnd.openxmlformats-officedocument.drawing+xml"/>`).join('') + '</Types>']);
+  files.push(['_rels/.rels', `<?xml version="1.0" encoding="UTF-8" standalone="yes"?><Relationships xmlns="${PR}"><Relationship Id="rId1" Type="${REL}/officeDocument" Target="xl/workbook.xml"/></Relationships>`]);
+  const names = imgs.map((m, i) => (`그림${i + 1}`));
+  files.push(['xl/workbook.xml', `<?xml version="1.0" encoding="UTF-8" standalone="yes"?><workbook xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main" xmlns:r="${REL}"><sheets>` + names.map((nm, i) => `<sheet name="${nm}" sheetId="${i + 1}" r:id="rId${i + 1}"/>`).join('') + '</sheets></workbook>']);
+  files.push(['xl/_rels/workbook.xml.rels', `<?xml version="1.0" encoding="UTF-8" standalone="yes"?><Relationships xmlns="${PR}">` + names.map((_, i) => `<Relationship Id="rId${i + 1}" Type="${REL}/worksheet" Target="worksheets/sheet${i + 1}.xml"/>`).join('') + '</Relationships>']);
+  imgs.forEach((m, i) => {
+    const k = Math.min(1, 1600 / Math.max(m.w, m.h)), cx = Math.round(m.w * k * 9525), cy = Math.round(m.h * k * 9525), ext = m.ext === 'png' ? 'png' : 'jpg';
+    files.push([`xl/worksheets/sheet${i + 1}.xml`, `<?xml version="1.0" encoding="UTF-8" standalone="yes"?><worksheet xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main" xmlns:r="${REL}"><sheetViews><sheetView workbookViewId="0" showGridLines="0"/></sheetViews><sheetData/><drawing r:id="rId1"/></worksheet>`]);
+    files.push([`xl/worksheets/_rels/sheet${i + 1}.xml.rels`, `<?xml version="1.0" encoding="UTF-8" standalone="yes"?><Relationships xmlns="${PR}"><Relationship Id="rId1" Type="${REL}/drawing" Target="../drawings/drawing${i + 1}.xml"/></Relationships>`]);
+    files.push([`xl/drawings/drawing${i + 1}.xml`, `<?xml version="1.0" encoding="UTF-8" standalone="yes"?><xdr:wsDr xmlns:xdr="http://schemas.openxmlformats.org/drawingml/2006/spreadsheetDrawing" xmlns:a="http://schemas.openxmlformats.org/drawingml/2006/main" xmlns:r="${REL}">` +
+      `<xdr:oneCellAnchor editAs="oneCell"><xdr:from><xdr:col>0</xdr:col><xdr:colOff>0</xdr:colOff><xdr:row>0</xdr:row><xdr:rowOff>0</xdr:rowOff></xdr:from><xdr:ext cx="${cx}" cy="${cy}"/>` +
+      `<xdr:pic><xdr:nvPicPr><xdr:cNvPr id="2" name="그림 ${i + 1}"/><xdr:cNvPicPr><a:picLocks noChangeAspect="1"/></xdr:cNvPicPr></xdr:nvPicPr><xdr:blipFill><a:blip r:embed="rId1"/><a:stretch><a:fillRect/></a:stretch></xdr:blipFill>` +
+      `<xdr:spPr><a:xfrm><a:off x="0" y="0"/><a:ext cx="${cx}" cy="${cy}"/></a:xfrm><a:prstGeom prst="rect"><a:avLst/></a:prstGeom></xdr:spPr></xdr:pic><xdr:clientData/></xdr:oneCellAnchor></xdr:wsDr>`]);
+    files.push([`xl/drawings/_rels/drawing${i + 1}.xml.rels`, `<?xml version="1.0" encoding="UTF-8" standalone="yes"?><Relationships xmlns="${PR}"><Relationship Id="rId1" Type="${REL}/image" Target="../media/image${i + 1}.${ext}"/></Relationships>`]);
+    files.push([`xl/media/image${i + 1}.${ext}`, m.bytes]);
+  });
+  return zipStore(files, 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet');
+}
 
 const KEY = 'ilsang_pdf2hwp_v1';
 let pdf = null, fileName = '', result = null, busy = false, stopFlag = false, ocr = null;
@@ -2024,6 +2138,7 @@ $('#fmtGroup').addEventListener('change', () => { fmtUi(); saveOpts(); resetResu
 fmtUi();
 
 function setStatus(msg, pct){
+  if (imgRoute) $('#iMsg').textContent = msg || '';
   $('#status').textContent = msg || '';
   $('#bar').style.width = (pct == null ? 0 : Math.max(2, Math.min(100, pct))) + '%';
   $('#progress').classList.toggle('hidden', pct == null && !msg);
@@ -2080,7 +2195,7 @@ async function convert(){
   const o = opts(), list = parseRange(o.range, pdf.numPages);
   if (!list.length) { toast('페이지 범위를 확인해 주세요'); busy = false; $('#convert').disabled = false; $('#stop').classList.add('hidden'); return; }
   const pages = [];
-  let ocrPages = 0, confSum = 0;
+  let ocrPages = 0, confSum = 0, textPages = 0;
   try {
     for (let i = 0; i < list.length; i++) {
       if (stopFlag) throw new Error('STOP');
@@ -2103,10 +2218,18 @@ async function convert(){
         const lineSegs = imageSegments(cv, s);
         eraseLines(cv, lineSegs, s);
         const png = await new Promise(ok => cv.toBlob(b => b.arrayBuffer().then(ok), 'image/png'));
-        const tsv = await ocr.recognize(png);
+        const png2 = png.slice(0);
+        let tsv = await ocr.recognize(png);
+        // 자동 쪽 나누기가 글줄을 빠뜨리면(큰 여백·표가 섞인 쪽) 한 단 방식으로 다시 읽고 더 많이 읽힌 쪽을 씀
+        if (missedInk(cv, tsv) > 0.12) {
+          if (stopFlag) throw new Error('STOP');
+          setStatus(`${n}쪽 글자 다시 읽는 중 (${i + 1}/${list.length})`, base);
+          const t4 = await ocr.recognize(png2, 4);
+          if (ocrScore(t4) > ocrScore(tsv)) tsv = t4;
+        }
         const r = tsvRuns(tsv, s);
         runs = r.runs; conf = r.conf; segs = o.tables ? lineSegs : [];
-        kind = 'ocr'; ocrPages++; confSum += conf;
+        kind = 'ocr'; ocrPages++; if (runs.length) { confSum += conf; textPages++; } // 글자가 없는 쪽(사진만)은 정확도 평균에서 뺌
       }
       const layout = layoutPage(runs, segs, { W: vp.width, H: vp.height }, o);
       pages.push({ n, W: vp.width, H: vp.height, layout, kind, conf });
@@ -2126,7 +2249,11 @@ async function convert(){
       if (o.pagebreak && i > 0 && bl.length) bl[0].pb = true;
       blocks.push(...bl);
     });
-    result = { blocks, pages, removed, ocrPages, conf: ocrPages ? confSum / ocrPages : 0, fmt: o.fmt, page: { ...pageSetup(pages), lineH } };
+    if (imgRoute && imgRoute.pics) { // 사진 + 인식한 글자: 사진마다 사진 한 쪽, 이어서 그 사진의 글자
+      blocks.length = 0;
+      pages.forEach((p, i) => { const pic = imgRoute.pics[list[i] - 1]; if (pic) blocks.push({ ...pic, type: 'pic', pb: i > 0 }); const bl = p.blocks.map((b, j) => j ? b : { ...b, pb: true }); blocks.push(...bl); });
+    }
+    result = { blocks, pages, removed, ocrPages, conf: textPages ? confSum / textPages : 0, emptyOcr: ocrPages - textPages, fmt: o.fmt, page: { ...pageSetup(pages), lineH } };
     showResult();
     setStatus('', null);
   } catch (e) {
@@ -2159,7 +2286,7 @@ function showResult(){
     `<div><small>표</small><b>${tables}개</b></div>` +
     `<div><small>글자 수</small><b>${chars.toLocaleString()}자</b></div>`;
   const notes = [];
-  if (r.ocrPages) notes.push(`스캔 쪽 ${r.ocrPages}개는 글자 인식으로 변환했습니다 (평균 정확도 ${Math.round(r.conf)}%). 숫자·이름은 원본과 꼭 대조해 주세요.`);
+  if (r.ocrPages) notes.push(`스캔 쪽 ${r.ocrPages}개는 글자 인식으로 변환했습니다` + (r.ocrPages - r.emptyOcr ? ` (평균 정확도 ${Math.round(r.conf)}%)` : '') + (r.emptyOcr ? ` · 글자를 찾지 못한 쪽 ${r.emptyOcr}개` : '') + '. 숫자·이름은 원본과 꼭 대조해 주세요.');
   if (empty) notes.push(`글자가 없는 쪽 ${empty}개는 비어 있습니다. 스캔본이면 '스캔 글자 인식'을 '항상'으로 바꿔 다시 변환하세요.`);
   if (r.removed) notes.push(`머리말·꼬리말·쪽번호 ${r.removed}줄을 뺐습니다.`);
   if (!chars) notes.push('읽을 수 있는 글자가 없습니다. 그림으로만 된 PDF라면 스캔 글자 인식을 켜 주세요.');
@@ -2273,7 +2400,7 @@ $('#imgZip').addEventListener('click', () => imgResults.length && download(zipSt
    이미지 → PDF·다른 이미지 (이 기기 안에서, 서버로 보내지 않음)
    ========================================================= */
 const isImg = f => /^image\//i.test(f.type) || /\.(jpe?g|png|webp|gif|bmp|heic|heif|avif)$/i.test(f.name);
-let iFiles = [], iResults = [], iBusy = false;
+let iFiles = [], iResults = [], iBusy = false, imgRoute = null;
 function routeFiles(list){
   const all = [...(list || [])]; if (!all.length) return;
   const imgs = all.filter(isImg), pdfs = all.filter(isPdf);
@@ -2285,12 +2412,22 @@ function iShow(on){
   $('#iCard').classList.toggle('hidden', !on); if (!on) $('#iOut').classList.add('hidden');
   if (on) ['#fileCard', '#resultCard', '#imgOut'].forEach(id => { const e = $(id); if (e) e.classList.add('hidden'); });
 }
-function decodeImg(f){
-  return new Promise((ok, no) => {
-    const url = URL.createObjectURL(f), im = new Image();
-    im.onload = () => ok({ im, url }); im.onerror = () => { URL.revokeObjectURL(url); no(new Error(/heic|heif/i.test(f.name + f.type) ? 'HEIC 사진을 이 브라우저가 열지 못합니다 (아이폰은 설정 → 카메라 → 포맷 → 높은 호환성)' : '이미지를 열지 못했습니다')); };
-    im.src = url;
-  });
+function imgFrom(blob){
+  return new Promise((ok, no) => { const url = URL.createObjectURL(blob), im = new Image();
+    im.onload = () => ok({ im, url }); im.onerror = () => { URL.revokeObjectURL(url); no(new Error('이미지를 열지 못했습니다')); }; im.src = url; });
+}
+let heicP = null;
+function loadHeic(){ // 아이폰 HEIC 사진: 브라우저가 못 열면 이 기기 안에서 JPG로 바꿔 씀 (사진은 서버로 가지 않음)
+  return heicP || (heicP = new Promise((ok, no) => { const s = document.createElement('script'); s.src = 'https://cdn.jsdelivr.net/npm/heic2any@0.0.4/dist/heic2any.min.js';
+    s.onload = () => ok(window.heic2any); s.onerror = () => { heicP = null; no(new Error('HEIC 변환 도구를 불러오지 못했습니다 (인터넷 연결 확인)')); }; document.head.appendChild(s); }));
+}
+async function decodeImg(f){
+  try { return await imgFrom(f); }
+  catch (e) {
+    if (!/heic|heif/i.test(f.name + f.type)) throw e;
+    const h2a = await loadHeic(); let out = await h2a({ blob: f, toType: 'image/jpeg', quality: 0.95 }); if (Array.isArray(out)) out = out[0];
+    return imgFrom(out);
+  }
 }
 async function addImages(list){
   if (busy || iBusy) return;
@@ -2311,13 +2448,24 @@ function iRender(){
   iOpts();
 }
 function iFmt(){ const r = $('input[name=ifmt]:checked'); return r ? r.value : ''; }
+const DOCF = ['hwpx', 'docx', 'xlsx', 'pptx', 'txt'];
 function iOpts(){
-  const f = iFmt();
-  $('#iPdfOpts').classList.toggle('hidden', !/^pdf/.test(f)); $('#iImgOpts').classList.toggle('hidden', !f || /^pdf/.test(f));
+  const f = iFmt(), doc = DOCF.includes(f);
+  $('#iPdfOpts').classList.toggle('hidden', !/^pdf/.test(f)); $('#iImgOpts').classList.toggle('hidden', !f || /^pdf/.test(f) || doc);
+  $('#iDocOpts').classList.toggle('hidden', !doc);
+  if (doc) {
+    const sel = $('#iDocMode'), both = sel.querySelector('[value=both]'), pic = sel.querySelector('[value=pic]');
+    both.disabled = !['hwpx', 'docx'].includes(f); pic.disabled = f === 'txt';
+    if (sel.selectedOptions[0].disabled) sel.value = f === 'txt' ? 'ocr' : 'pic';
+    if (iOpts.last !== f) { sel.value = f === 'txt' ? 'ocr' : ['hwpx', 'docx'].includes(f) ? 'both' : 'pic'; iOpts.last = f; }
+    $('#iDocHint').textContent = sel.value === 'pic' ? (f === 'pptx' ? '사진마다 슬라이드 한 장에 꽉 차게 넣습니다.' : f === 'xlsx' ? '사진마다 시트 한 개에 넣습니다.' : '사진마다 한 쪽(A4)에 맞춰 넣습니다.')
+      : '처음 한 번 글자 인식기(약 7MB)를 받습니다. 인쇄된 글자는 잘 읽고, 손글씨·작은 글자·지도·그림 속 글자는 틀릴 수 있습니다. 사진 한 장에 수십 초 걸릴 수 있습니다.';
+  }
   $('#iGo').disabled = !iFiles.length || !f;
   $('#iMsg').textContent = !f ? '바꿀 형식을 먼저 고르세요.' : '';
 }
-$('#iFmtGroup').addEventListener('change', () => { iOpts(); $('#iOut').classList.add('hidden'); });
+$('#iFmtGroup').addEventListener('change', () => { iOpts(); $('#iOut').classList.add('hidden'); if (!busy && !iBusy) resetResult(); });
+$('#iDocMode').addEventListener('change', () => { iOpts(); $('#iOut').classList.add('hidden'); });
 $('#iCard').addEventListener('change', e => { if (e.target.tagName === 'SELECT') $('#iOut').classList.add('hidden'); });
 $('#iList').addEventListener('click', e => {
   const b = e.target.closest('button'); if (!b) return; const i = +b.dataset.i;
@@ -2353,11 +2501,51 @@ async function imgPdf(Lib, items){
   doc.setTitle(baseName(items[0].name)); doc.setProducer('일상툴'); doc.setCreator('일상툴 PDF 도구');
   return new Blob([await doc.save()], { type: 'application/pdf' });
 }
+// 문서에 넣을 사진: 사진은 JPG, 그림·투명 배경은 PNG (긴 쪽 최대 3000px)
+async function picBytes(m){
+  const png = /png|gif/i.test(m.f.type), b = await drawTo(m, 3000, png ? 'image/png' : 'image/jpeg', 0.9, !png);
+  const k = Math.min(1, 3000 / Math.max(m.w, m.h));
+  return { bytes: new Uint8Array(await b.arrayBuffer()), ext: png ? 'png' : 'jpg', w: Math.round(m.w * k), h: Math.round(m.h * k) };
+}
+async function iDoc(f){
+  const mode = f === 'txt' ? 'ocr' : $('#iDocMode').value, title = baseName(iFiles[0].name), nm = iFiles.length > 1 ? title + `_외${iFiles.length - 1}장` : title;
+  if (mode === 'pic') {
+    const pics = []; for (const [k, m] of iFiles.entries()) { $('#iMsg').textContent = `사진 넣는 중… ${k + 1}/${iFiles.length}`; pics.push(await picBytes(m)); }
+    const land = pics.filter(p => p.w > p.h).length > pics.length / 2, A = [595.28, 841.89], page = { W: land ? A[1] : A[0], H: land ? A[0] : A[1], ml: 42.5, mr: 42.5, mt: 42.5, mb: 42.5, lineH: 1.6 };
+    const blocks = pics.map((p, i) => ({ type: 'pic', ...p, pb: i > 0 }));
+    const blob = f === 'hwpx' ? makeHwpx(blocks, title, page) : f === 'docx' ? makeDocx(blocks, title, page) : f === 'pptx' ? makePicPptx(pics, title) : makePicXlsx(pics, title);
+    iResults.push({ name: nm + '.' + f, blob, pages: pics.length });
+    return true;
+  }
+  // 글자 인식: 사진을 PDF로 묶어 PDF 변환과 같은 과정으로 (스캔 글자 인식 → 문서)
+  $('#iMsg').textContent = '사진을 묶는 중…';
+  const Lib = await loadPdfLib(), keep = { page: $('#iPage').value, orient: $('#iOrient').value, mar: $('#iMargin').value, q: $('#iQual').value };
+  $('#iPage').value = 'a4'; $('#iOrient').value = 'auto'; $('#iMargin').value = '0'; $('#iQual').value = 'hi';
+  let pdfBlob; try { pdfBlob = await imgPdf(Lib, iFiles); } finally { $('#iPage').value = keep.page; $('#iOrient').value = keep.orient; $('#iMargin').value = keep.mar; $('#iQual').value = keep.q; }
+  const pics = []; if (mode === 'both') for (const m of iFiles) pics.push(await picBytes(m));
+  imgRoute = { pics: mode === 'both' ? pics : null };
+  await openFile(new File([pdfBlob], nm + '.pdf', { type: 'application/pdf' }));
+  $('#fileCard').classList.add('hidden');
+  if (!pdf) throw new Error('사진을 읽지 못했습니다');
+  const r = $(`#fmtGroup input[value="${f}"]`); r.checked = true; r.dispatchEvent(new Event('change', { bubbles: true }));
+  const prev = { ocr: $('#optOcr').value, strip: $('#optStrip').checked, br: $('#optBreak').checked };
+  $('#optOcr').value = 'always'; $('#optRange').value = ''; $('#optStrip').checked = false; $('#optBreak').checked = true; // 사진마다 새 쪽, 머리말 지우기 끔
+  $('#iStop').classList.remove('hidden');
+  try { await convert(); }
+  finally { $('#optOcr').value = prev.ocr; $('#optStrip').checked = prev.strip; $('#optBreak').checked = prev.br; $('#iStop').classList.add('hidden'); $('#fileCard').classList.add('hidden'); imgRoute = null; }
+  if (!result) throw new Error($('#status').textContent || '변환하지 못했습니다');
+  $('#iMsg').textContent = `다 됐습니다. 아래 결과에서 받기를 누르세요.` + (result.ocrPages - result.emptyOcr ? ` (글자 인식 정확도 약 ${Math.round(result.conf)}%)` : '') + (result.emptyOcr ? ` · 글자가 없는 사진 ${result.emptyOcr}장` : '');
+  $('#resultCard').scrollIntoView({ behavior: 'smooth', block: 'start' });
+  return false;
+}
+$('#iStop').addEventListener('click', () => { stopFlag = true; if (ocr) { ocr.stop(); ocr = null; } $('#iMsg').textContent = '멈추는 중…'; });
 $('#iGo').addEventListener('click', async () => {
-  const f = iFmt(); if (!f || !iFiles.length || iBusy) return;
-  iBusy = true; $('#iGo').disabled = true; iResults = [];
+  const f = iFmt(); if (!f || !iFiles.length || iBusy || busy) return;
+  iBusy = true; $('#iGo').disabled = true; iResults = []; $('#iOut').classList.add('hidden'); resetResult();
   try {
-    if (/^pdf/.test(f)) {
+    if (DOCF.includes(f)) {
+      if (!(await iDoc(f))) { iBusy = false; $('#iGo').disabled = false; return; }
+    } else if (/^pdf/.test(f)) {
       $('#iMsg').textContent = 'PDF 만드는 중…';
       const Lib = await loadPdfLib();
       if (f === 'pdf') iResults.push({ name: (iFiles.length > 1 ? baseName(iFiles[0].name) + `_외${iFiles.length - 1}장` : baseName(iFiles[0].name)) + '.pdf', blob: await imgPdf(Lib, iFiles), pages: iFiles.length });
@@ -2375,7 +2563,7 @@ $('#iGo').addEventListener('click', async () => {
     $('#iZip').classList.toggle('hidden', iResults.length < 2);
     $('#iOut').classList.remove('hidden'); $('#iMsg').textContent = '다 됐습니다. 받기를 누르세요.';
     $('#iOut').scrollIntoView({ behavior: 'smooth', block: 'start' });
-  } catch (e) { $('#iMsg').textContent = ''; toast(e.message || '변환하지 못했습니다'); }
+  } catch (e) { console.error(e); imgRoute = null; $('#iStop').classList.add('hidden'); $('#iMsg').textContent = ''; toast(e.message || '변환하지 못했습니다'); }
   iBusy = false; $('#iGo').disabled = false;
 });
 $('#iResult').addEventListener('click', e => { const b = e.target.closest('button[data-i]'); if (b) { const r = iResults[+b.dataset.i]; download(r.blob, r.name); } });

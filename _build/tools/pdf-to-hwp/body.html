@@ -32,6 +32,20 @@
       <label><input type="radio" name="ifmt" value="jpg"><span><b>JPG</b><small>용량 작게 · 사진에 알맞음</small></span></label>
       <label><input type="radio" name="ifmt" value="png"><span><b>PNG</b><small>화질 그대로 · 투명 배경 유지</small></span></label>
       <label><input type="radio" name="ifmt" value="webp"><span><b>WEBP</b><small>웹용 · 가장 작게</small></span></label>
+      <label><input type="radio" name="ifmt" value="hwpx"><span><b>한글</b><small>.hwpx</small></span></label>
+      <label><input type="radio" name="ifmt" value="docx"><span><b>워드</b><small>.docx</small></span></label>
+      <label><input type="radio" name="ifmt" value="xlsx"><span><b>엑셀</b><small>.xlsx</small></span></label>
+      <label><input type="radio" name="ifmt" value="pptx"><span><b>파워포인트</b><small>.pptx · 사진마다 한 장</small></span></label>
+      <label><input type="radio" name="ifmt" value="txt"><span><b>텍스트</b><small>.txt · 사진 속 글자만</small></span></label>
+    </div>
+    <div id="iDocOpts" class="hidden">
+      <h2 style="margin-top:16px"><span class="num">3</span>문서에 담을 내용</h2>
+      <select id="iDocMode" aria-label="문서에 담을 내용">
+        <option value="pic">사진 그대로 넣기 — 모양은 원본과 같고, 글자는 고칠 수 없음</option>
+        <option value="ocr">글자 인식 — 사진 속 글자·표를 고칠 수 있는 문서로</option>
+        <option value="both">사진 + 인식한 글자 — 사진 다음 쪽에 글자</option>
+      </select>
+      <p class="hint" id="iDocHint"></p>
     </div>
 
     <div id="iPdfOpts" class="hidden">
@@ -53,7 +67,7 @@
       </div>
       <p class="hint">투명한 부분은 JPG로 바꾸면 흰색이 됩니다.</p>
     </div>
-    <div class="actions"><button type="button" id="iGo">변환 시작</button></div>
+    <div class="actions"><button type="button" id="iGo">변환 시작</button><button type="button" class="ghost hidden" id="iStop">멈추기</button></div>
     <p class="hint" id="iMsg"></p>
   </section>
 

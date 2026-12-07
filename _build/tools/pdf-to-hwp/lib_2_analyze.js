@@ -52,7 +52,7 @@ function groupLines(runs){
           const n = Math.max(2, Math.floor(gap / (sz * spaceEm(r.ff || prev.ff || '맑은 고딕'))) - 1);
           t = GAP.repeat(n) + t.replace(/^\s+/, '');
           if (/\s$/.test(prev.t) && out.length) out[out.length - 1].t = out[out.length - 1].t.replace(/\s+$/, '');
-        } else if (gap > sz * (r.ocr ? (/[A-Za-z0-9.,%)]$/.test(prev.t) && /^[A-Za-z0-9(]/.test(t) ? 0.12 : 0.4) : 0.22) && !/\s$/.test(prev.t) && !/^\s/.test(t)) t = ' ' + t;
+        } else if (gap > sz * (r.ocr ? (/[A-Za-z0-9.,%)]$/.test(prev.t) && /^[A-Za-z0-9(]/.test(t) ? 0.12 : 0.3) : 0.22) && !/\s$/.test(prev.t) && !/^\s/.test(t)) t = ' ' + t;
       }
       const last = out[out.length - 1];
       if (last && last.b === r.b && last.ff === r.ff && Math.abs(last.sz - r.sz) < 0.6) last.t += t;

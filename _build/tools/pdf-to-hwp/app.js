@@ -40,6 +40,7 @@ $('#fmtGroup').addEventListener('change', () => { fmtUi(); saveOpts(); resetResu
 fmtUi();
 
 function setStatus(msg, pct){
+  if (imgRoute) $('#iMsg').textContent = msg || '';
   $('#status').textContent = msg || '';
   $('#bar').style.width = (pct == null ? 0 : Math.max(2, Math.min(100, pct))) + '%';
   $('#progress').classList.toggle('hidden', pct == null && !msg);
@@ -96,7 +97,7 @@ async function convert(){
   const o = opts(), list = parseRange(o.range, pdf.numPages);
   if (!list.length) { toast('페이지 범위를 확인해 주세요'); busy = false; $('#convert').disabled = false; $('#stop').classList.add('hidden'); return; }
   const pages = [];
-  let ocrPages = 0, confSum = 0;
+  let ocrPages = 0, confSum = 0, textPages = 0;
   try {
     for (let i = 0; i < list.length; i++) {
       if (stopFlag) throw new Error('STOP');
@@ -119,10 +120,18 @@ async function convert(){
         const lineSegs = imageSegments(cv, s);
         eraseLines(cv, lineSegs, s);
         const png = await new Promise(ok => cv.toBlob(b => b.arrayBuffer().then(ok), 'image/png'));
-        const tsv = await ocr.recognize(png);
+        const png2 = png.slice(0);
+        let tsv = await ocr.recognize(png);
+        // 자동 쪽 나누기가 글줄을 빠뜨리면(큰 여백·표가 섞인 쪽) 한 단 방식으로 다시 읽고 더 많이 읽힌 쪽을 씀
+        if (missedInk(cv, tsv) > 0.12) {
+          if (stopFlag) throw new Error('STOP');
+          setStatus(`${n}쪽 글자 다시 읽는 중 (${i + 1}/${list.length})`, base);
+          const t4 = await ocr.recognize(png2, 4);
+          if (ocrScore(t4) > ocrScore(tsv)) tsv = t4;
+        }
         const r = tsvRuns(tsv, s);
         runs = r.runs; conf = r.conf; segs = o.tables ? lineSegs : [];
-        kind = 'ocr'; ocrPages++; confSum += conf;
+        kind = 'ocr'; ocrPages++; if (runs.length) { confSum += conf; textPages++; } // 글자가 없는 쪽(사진만)은 정확도 평균에서 뺌
       }
       const layout = layoutPage(runs, segs, { W: vp.width, H: vp.height }, o);
       pages.push({ n, W: vp.width, H: vp.height, layout, kind, conf });
@@ -142,7 +151,11 @@ async function convert(){
       if (o.pagebreak && i > 0 && bl.length) bl[0].pb = true;
       blocks.push(...bl);
     });
-    result = { blocks, pages, removed, ocrPages, conf: ocrPages ? confSum / ocrPages : 0, fmt: o.fmt, page: { ...pageSetup(pages), lineH } };
+    if (imgRoute && imgRoute.pics) { // 사진 + 인식한 글자: 사진마다 사진 한 쪽, 이어서 그 사진의 글자
+      blocks.length = 0;
+      pages.forEach((p, i) => { const pic = imgRoute.pics[list[i] - 1]; if (pic) blocks.push({ ...pic, type: 'pic', pb: i > 0 }); const bl = p.blocks.map((b, j) => j ? b : { ...b, pb: true }); blocks.push(...bl); });
+    }
+    result = { blocks, pages, removed, ocrPages, conf: textPages ? confSum / textPages : 0, emptyOcr: ocrPages - textPages, fmt: o.fmt, page: { ...pageSetup(pages), lineH } };
     showResult();
     setStatus('', null);
   } catch (e) {
@@ -175,7 +188,7 @@ function showResult(){
     `<div><small>표</small><b>${tables}개</b></div>` +
     `<div><small>글자 수</small><b>${chars.toLocaleString()}자</b></div>`;
   const notes = [];
-  if (r.ocrPages) notes.push(`스캔 쪽 ${r.ocrPages}개는 글자 인식으로 변환했습니다 (평균 정확도 ${Math.round(r.conf)}%). 숫자·이름은 원본과 꼭 대조해 주세요.`);
+  if (r.ocrPages) notes.push(`스캔 쪽 ${r.ocrPages}개는 글자 인식으로 변환했습니다` + (r.ocrPages - r.emptyOcr ? ` (평균 정확도 ${Math.round(r.conf)}%)` : '') + (r.emptyOcr ? ` · 글자를 찾지 못한 쪽 ${r.emptyOcr}개` : '') + '. 숫자·이름은 원본과 꼭 대조해 주세요.');
   if (empty) notes.push(`글자가 없는 쪽 ${empty}개는 비어 있습니다. 스캔본이면 '스캔 글자 인식'을 '항상'으로 바꿔 다시 변환하세요.`);
   if (r.removed) notes.push(`머리말·꼬리말·쪽번호 ${r.removed}줄을 뺐습니다.`);
   if (!chars) notes.push('읽을 수 있는 글자가 없습니다. 그림으로만 된 PDF라면 스캔 글자 인식을 켜 주세요.');
@@ -289,7 +302,7 @@ $('#imgZip').addEventListener('click', () => imgResults.length && download(zipSt
    이미지 → PDF·다른 이미지 (이 기기 안에서, 서버로 보내지 않음)
    ========================================================= */
 const isImg = f => /^image\//i.test(f.type) || /\.(jpe?g|png|webp|gif|bmp|heic|heif|avif)$/i.test(f.name);
-let iFiles = [], iResults = [], iBusy = false;
+let iFiles = [], iResults = [], iBusy = false, imgRoute = null;
 function routeFiles(list){
   const all = [...(list || [])]; if (!all.length) return;
   const imgs = all.filter(isImg), pdfs = all.filter(isPdf);
@@ -301,12 +314,22 @@ function iShow(on){
   $('#iCard').classList.toggle('hidden', !on); if (!on) $('#iOut').classList.add('hidden');
   if (on) ['#fileCard', '#resultCard', '#imgOut'].forEach(id => { const e = $(id); if (e) e.classList.add('hidden'); });
 }
-function decodeImg(f){
-  return new Promise((ok, no) => {
-    const url = URL.createObjectURL(f), im = new Image();
-    im.onload = () => ok({ im, url }); im.onerror = () => { URL.revokeObjectURL(url); no(new Error(/heic|heif/i.test(f.name + f.type) ? 'HEIC 사진을 이 브라우저가 열지 못합니다 (아이폰은 설정 → 카메라 → 포맷 → 높은 호환성)' : '이미지를 열지 못했습니다')); };
-    im.src = url;
-  });
+function imgFrom(blob){
+  return new Promise((ok, no) => { const url = URL.createObjectURL(blob), im = new Image();
+    im.onload = () => ok({ im, url }); im.onerror = () => { URL.revokeObjectURL(url); no(new Error('이미지를 열지 못했습니다')); }; im.src = url; });
+}
+let heicP = null;
+function loadHeic(){ // 아이폰 HEIC 사진: 브라우저가 못 열면 이 기기 안에서 JPG로 바꿔 씀 (사진은 서버로 가지 않음)
+  return heicP || (heicP = new Promise((ok, no) => { const s = document.createElement('script'); s.src = 'https://cdn.jsdelivr.net/npm/heic2any@0.0.4/dist/heic2any.min.js';
+    s.onload = () => ok(window.heic2any); s.onerror = () => { heicP = null; no(new Error('HEIC 변환 도구를 불러오지 못했습니다 (인터넷 연결 확인)')); }; document.head.appendChild(s); }));
+}
+async function decodeImg(f){
+  try { return await imgFrom(f); }
+  catch (e) {
+    if (!/heic|heif/i.test(f.name + f.type)) throw e;
+    const h2a = await loadHeic(); let out = await h2a({ blob: f, toType: 'image/jpeg', quality: 0.95 }); if (Array.isArray(out)) out = out[0];
+    return imgFrom(out);
+  }
 }
 async function addImages(list){
   if (busy || iBusy) return;
@@ -327,13 +350,24 @@ function iRender(){
   iOpts();
 }
 function iFmt(){ const r = $('input[name=ifmt]:checked'); return r ? r.value : ''; }
+const DOCF = ['hwpx', 'docx', 'xlsx', 'pptx', 'txt'];
 function iOpts(){
-  const f = iFmt();
-  $('#iPdfOpts').classList.toggle('hidden', !/^pdf/.test(f)); $('#iImgOpts').classList.toggle('hidden', !f || /^pdf/.test(f));
+  const f = iFmt(), doc = DOCF.includes(f);
+  $('#iPdfOpts').classList.toggle('hidden', !/^pdf/.test(f)); $('#iImgOpts').classList.toggle('hidden', !f || /^pdf/.test(f) || doc);
+  $('#iDocOpts').classList.toggle('hidden', !doc);
+  if (doc) {
+    const sel = $('#iDocMode'), both = sel.querySelector('[value=both]'), pic = sel.querySelector('[value=pic]');
+    both.disabled = !['hwpx', 'docx'].includes(f); pic.disabled = f === 'txt';
+    if (sel.selectedOptions[0].disabled) sel.value = f === 'txt' ? 'ocr' : 'pic';
+    if (iOpts.last !== f) { sel.value = f === 'txt' ? 'ocr' : ['hwpx', 'docx'].includes(f) ? 'both' : 'pic'; iOpts.last = f; }
+    $('#iDocHint').textContent = sel.value === 'pic' ? (f === 'pptx' ? '사진마다 슬라이드 한 장에 꽉 차게 넣습니다.' : f === 'xlsx' ? '사진마다 시트 한 개에 넣습니다.' : '사진마다 한 쪽(A4)에 맞춰 넣습니다.')
+      : '처음 한 번 글자 인식기(약 7MB)를 받습니다. 인쇄된 글자는 잘 읽고, 손글씨·작은 글자·지도·그림 속 글자는 틀릴 수 있습니다. 사진 한 장에 수십 초 걸릴 수 있습니다.';
+  }
   $('#iGo').disabled = !iFiles.length || !f;
   $('#iMsg').textContent = !f ? '바꿀 형식을 먼저 고르세요.' : '';
 }
-$('#iFmtGroup').addEventListener('change', () => { iOpts(); $('#iOut').classList.add('hidden'); });
+$('#iFmtGroup').addEventListener('change', () => { iOpts(); $('#iOut').classList.add('hidden'); if (!busy && !iBusy) resetResult(); });
+$('#iDocMode').addEventListener('change', () => { iOpts(); $('#iOut').classList.add('hidden'); });
 $('#iCard').addEventListener('change', e => { if (e.target.tagName === 'SELECT') $('#iOut').classList.add('hidden'); });
 $('#iList').addEventListener('click', e => {
   const b = e.target.closest('button'); if (!b) return; const i = +b.dataset.i;
@@ -369,11 +403,51 @@ async function imgPdf(Lib, items){
   doc.setTitle(baseName(items[0].name)); doc.setProducer('일상툴'); doc.setCreator('일상툴 PDF 도구');
   return new Blob([await doc.save()], { type: 'application/pdf' });
 }
+// 문서에 넣을 사진: 사진은 JPG, 그림·투명 배경은 PNG (긴 쪽 최대 3000px)
+async function picBytes(m){
+  const png = /png|gif/i.test(m.f.type), b = await drawTo(m, 3000, png ? 'image/png' : 'image/jpeg', 0.9, !png);
+  const k = Math.min(1, 3000 / Math.max(m.w, m.h));
+  return { bytes: new Uint8Array(await b.arrayBuffer()), ext: png ? 'png' : 'jpg', w: Math.round(m.w * k), h: Math.round(m.h * k) };
+}
+async function iDoc(f){
+  const mode = f === 'txt' ? 'ocr' : $('#iDocMode').value, title = baseName(iFiles[0].name), nm = iFiles.length > 1 ? title + `_외${iFiles.length - 1}장` : title;
+  if (mode === 'pic') {
+    const pics = []; for (const [k, m] of iFiles.entries()) { $('#iMsg').textContent = `사진 넣는 중… ${k + 1}/${iFiles.length}`; pics.push(await picBytes(m)); }
+    const land = pics.filter(p => p.w > p.h).length > pics.length / 2, A = [595.28, 841.89], page = { W: land ? A[1] : A[0], H: land ? A[0] : A[1], ml: 42.5, mr: 42.5, mt: 42.5, mb: 42.5, lineH: 1.6 };
+    const blocks = pics.map((p, i) => ({ type: 'pic', ...p, pb: i > 0 }));
+    const blob = f === 'hwpx' ? makeHwpx(blocks, title, page) : f === 'docx' ? makeDocx(blocks, title, page) : f === 'pptx' ? makePicPptx(pics, title) : makePicXlsx(pics, title);
+    iResults.push({ name: nm + '.' + f, blob, pages: pics.length });
+    return true;
+  }
+  // 글자 인식: 사진을 PDF로 묶어 PDF 변환과 같은 과정으로 (스캔 글자 인식 → 문서)
+  $('#iMsg').textContent = '사진을 묶는 중…';
+  const Lib = await loadPdfLib(), keep = { page: $('#iPage').value, orient: $('#iOrient').value, mar: $('#iMargin').value, q: $('#iQual').value };
+  $('#iPage').value = 'a4'; $('#iOrient').value = 'auto'; $('#iMargin').value = '0'; $('#iQual').value = 'hi';
+  let pdfBlob; try { pdfBlob = await imgPdf(Lib, iFiles); } finally { $('#iPage').value = keep.page; $('#iOrient').value = keep.orient; $('#iMargin').value = keep.mar; $('#iQual').value = keep.q; }
+  const pics = []; if (mode === 'both') for (const m of iFiles) pics.push(await picBytes(m));
+  imgRoute = { pics: mode === 'both' ? pics : null };
+  await openFile(new File([pdfBlob], nm + '.pdf', { type: 'application/pdf' }));
+  $('#fileCard').classList.add('hidden');
+  if (!pdf) throw new Error('사진을 읽지 못했습니다');
+  const r = $(`#fmtGroup input[value="${f}"]`); r.checked = true; r.dispatchEvent(new Event('change', { bubbles: true }));
+  const prev = { ocr: $('#optOcr').value, strip: $('#optStrip').checked, br: $('#optBreak').checked };
+  $('#optOcr').value = 'always'; $('#optRange').value = ''; $('#optStrip').checked = false; $('#optBreak').checked = true; // 사진마다 새 쪽, 머리말 지우기 끔
+  $('#iStop').classList.remove('hidden');
+  try { await convert(); }
+  finally { $('#optOcr').value = prev.ocr; $('#optStrip').checked = prev.strip; $('#optBreak').checked = prev.br; $('#iStop').classList.add('hidden'); $('#fileCard').classList.add('hidden'); imgRoute = null; }
+  if (!result) throw new Error($('#status').textContent || '변환하지 못했습니다');
+  $('#iMsg').textContent = `다 됐습니다. 아래 결과에서 받기를 누르세요.` + (result.ocrPages - result.emptyOcr ? ` (글자 인식 정확도 약 ${Math.round(result.conf)}%)` : '') + (result.emptyOcr ? ` · 글자가 없는 사진 ${result.emptyOcr}장` : '');
+  $('#resultCard').scrollIntoView({ behavior: 'smooth', block: 'start' });
+  return false;
+}
+$('#iStop').addEventListener('click', () => { stopFlag = true; if (ocr) { ocr.stop(); ocr = null; } $('#iMsg').textContent = '멈추는 중…'; });
 $('#iGo').addEventListener('click', async () => {
-  const f = iFmt(); if (!f || !iFiles.length || iBusy) return;
-  iBusy = true; $('#iGo').disabled = true; iResults = [];
+  const f = iFmt(); if (!f || !iFiles.length || iBusy || busy) return;
+  iBusy = true; $('#iGo').disabled = true; iResults = []; $('#iOut').classList.add('hidden'); resetResult();
   try {
-    if (/^pdf/.test(f)) {
+    if (DOCF.includes(f)) {
+      if (!(await iDoc(f))) { iBusy = false; $('#iGo').disabled = false; return; }
+    } else if (/^pdf/.test(f)) {
       $('#iMsg').textContent = 'PDF 만드는 중…';
       const Lib = await loadPdfLib();
       if (f === 'pdf') iResults.push({ name: (iFiles.length > 1 ? baseName(iFiles[0].name) + `_외${iFiles.length - 1}장` : baseName(iFiles[0].name)) + '.pdf', blob: await imgPdf(Lib, iFiles), pages: iFiles.length });
@@ -391,7 +465,7 @@ $('#iGo').addEventListener('click', async () => {
     $('#iZip').classList.toggle('hidden', iResults.length < 2);
     $('#iOut').classList.remove('hidden'); $('#iMsg').textContent = '다 됐습니다. 받기를 누르세요.';
     $('#iOut').scrollIntoView({ behavior: 'smooth', block: 'start' });
-  } catch (e) { $('#iMsg').textContent = ''; toast(e.message || '변환하지 못했습니다'); }
+  } catch (e) { console.error(e); imgRoute = null; $('#iStop').classList.add('hidden'); $('#iMsg').textContent = ''; toast(e.message || '변환하지 못했습니다'); }
   iBusy = false; $('#iGo').disabled = false;
 });
 $('#iResult').addEventListener('click', e => { const b = e.target.closest('button[data-i]'); if (b) { const r = iResults[+b.dataset.i]; download(r.blob, r.name); } });

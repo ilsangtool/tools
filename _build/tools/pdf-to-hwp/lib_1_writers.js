@@ -30,6 +30,7 @@ function docPlainText(blocks){
   const out = [];
   const pt = p => p.runs.map(r => r.t).join('');
   for (const b of blocks) {
+    if (b.type === 'pic') continue;
     if (b.pb && out.length) out.push('');
     if (b.type === 'p') out.push(pt(b));
     else {
@@ -109,10 +110,30 @@ function makeHwpx(blocks, title, page){
     });
     return x + '</hp:tbl>';
   }
-  const body = [];
+  const body = [], bins = [];
+  // 그림 (사진을 한글로): 본문 폭·높이에 맞춰 줄이고 글자처럼 취급해 가운데 놓음
+  function picXml(b){
+    const k = bins.length + 1, id = 'image' + k, ext = b.ext === 'png' ? 'png' : 'jpg';
+    bins.push({ id, path: `BinData/${id}.${ext}`, ext, bytes: b.bytes });
+    const PGH = PG ? PG.H - PG.t - PG.b : 70000, maxW = TEXT_W, maxH = PGH - 1400; // 아래 여유 (다음 쪽으로 밀리지 않게)
+    const s0 = Math.min(maxW / (b.w * 75), maxH / (b.h * 75), 1);
+    const W = Math.max(100, Math.round(b.w * 75 * s0)), H = Math.max(100, Math.round(b.h * 75 * s0)), OW = b.w * 75, OH = b.h * 75;
+    return `<hp:pic id="${1900000000 + k}" zOrder="${k}" numberingType="PICTURE" textWrap="TOP_AND_BOTTOM" textFlow="BOTH_SIDES" lock="0" dropcapstyle="None" href="" groupLevel="0" instid="${900000000 + k}" reverse="0">` +
+      `<hp:offset x="0" y="0"/><hp:orgSz width="${W}" height="${H}"/><hp:curSz width="${W}" height="${H}"/><hp:flip horizontal="0" vertical="0"/>` +
+      `<hp:rotationInfo angle="0" centerX="${Math.round(W / 2)}" centerY="${Math.round(H / 2)}" rotateimage="1"/>` +
+      `<hp:renderingInfo><hc:transMatrix e1="1" e2="0" e3="0" e4="0" e5="1" e6="0"/><hc:scaMatrix e1="1" e2="0" e3="0" e4="0" e5="1" e6="0"/><hc:rotMatrix e1="1" e2="0" e3="0" e4="0" e5="1" e6="0"/></hp:renderingInfo>` +
+      `<hp:imgRect><hc:pt0 x="0" y="0"/><hc:pt1 x="${W}" y="0"/><hc:pt2 x="${W}" y="${H}"/><hc:pt3 x="0" y="${H}"/></hp:imgRect>` +
+      `<hp:imgClip left="0" right="${OW}" top="0" bottom="${OH}"/><hp:inMargin left="0" right="0" top="0" bottom="0"/><hp:imgDim dimwidth="${OW}" dimheight="${OH}"/>` +
+      `<hc:img binaryItemIDRef="${id}" bright="0" contrast="0" effect="REAL_PIC" alpha="0"/><hp:effects/>` +
+      `<hp:sz width="${W}" widthRelTo="ABSOLUTE" height="${H}" heightRelTo="ABSOLUTE" protect="0"/>` +
+      `<hp:pos treatAsChar="1" affectLSpacing="0" flowWithText="1" allowOverlap="0" holdAnchorAndSO="0" vertRelTo="PARA" horzRelTo="COLUMN" vertAlign="TOP" horzAlign="LEFT" vertOffset="0" horzOffset="0"/>` +
+      `<hp:outMargin left="0" right="0" top="0" bottom="0"/></hp:pic>`;
+  }
   blocks.forEach((b, i) => {
     const first = i === 0;
-    if (b.type === 'p') {
+    if (b.type === 'pic') {
+      body.push(pOpen({ align: 'C' }, b.pb && !first) + (first ? B._secPrRun : '') + `<hp:run charPrIDRef="0">${picXml(b)}<hp:t/></hp:run></hp:p>`);
+    } else if (b.type === 'p') {
       body.push(pOpen(b, b.pb && !first) + (first ? B._secPrRun : '') + runsXml(b.runs) + '</hp:p>');
     } else {
       body.push(pOpen({ align: 'L' }, b.pb && !first) + (first ? B._secPrRun : '') + `<hp:run charPrIDRef="0">${tableXml(b)}<hp:t/></hp:run></hp:p>`);
@@ -134,7 +155,8 @@ function makeHwpx(blocks, title, page){
   const now = new Date().toISOString().replace(/\.\d+Z$/, 'Z');
   const hpf = B['Contents/content.hpf'].replace('<opf:title/>', `<opf:title>${xesc(title || '')}</opf:title>`)
     .replace(/(<opf:meta name="creator" content="text">)[^<]*/, '$1일상툴 PDF 변환').replace(/(<opf:meta name="CreatedDate" content="text">)[^<]*/, '$1' + now)
-    .replace(/(<opf:meta name="ModifiedDate" content="text">)[^<]*/, '$1' + now);
+    .replace(/(<opf:meta name="ModifiedDate" content="text">)[^<]*/, '$1' + now)
+    .replace('</opf:manifest>', bins.map(x => `<opf:item id="${x.id}" href="${x.path}" media-type="image/${x.ext}" isEmbeded="1"/>`).join('') + '</opf:manifest>');
   const preview = docPlainText(blocks).slice(0, 1000);
   return zipStore([
     ['mimetype', 'application/hwp+zip'],
@@ -146,7 +168,8 @@ function makeHwpx(blocks, title, page){
     ['META-INF/container.rdf', B['META-INF/container.rdf']],
     ['Contents/content.hpf', hpf],
     ['META-INF/container.xml', B['META-INF/container.xml']],
-    ['META-INF/manifest.xml', B['META-INF/manifest.xml']]
+    ['META-INF/manifest.xml', B['META-INF/manifest.xml']],
+    ...bins.map(x => [x.path, x.bytes])
   ], 'application/hwp+zip');
 }
 
@@ -193,19 +216,31 @@ function makeDocx(blocks, title, page){
     return x + '</w:tbl>';
   }
   let body = '';
+  const imgs = [];
+  function picP(b, pb){ // 그림: 본문 폭·높이에 맞춰 줄여 가운데
+    const k = imgs.length + 1, ext = b.ext === 'png' ? 'png' : 'jpeg'; imgs.push({ rid: 'rIdImg' + k, path: `media/image${k}.${ext === 'png' ? 'png' : 'jpg'}`, bytes: b.bytes });
+    const TW = TEXT_W / PT2TW, TH = (PG.H - PG.t - PG.b) / PT2TW - 14, s0 = Math.min(TW / (b.w * 0.75), TH / (b.h * 0.75), 1);
+    const cx = Math.round(b.w * 0.75 * s0 * 12700), cy = Math.round(b.h * 0.75 * s0 * 12700);
+    return `<w:p><w:pPr>${pb ? '<w:pageBreakBefore/>' : ''}<w:spacing w:before="0" w:after="0"/><w:jc w:val="center"/></w:pPr><w:r><w:drawing><wp:inline distT="0" distB="0" distL="0" distR="0"><wp:extent cx="${cx}" cy="${cy}"/><wp:docPr id="${k}" name="그림 ${k}"/>` +
+      `<wp:cNvGraphicFramePr><a:graphicFrameLocks xmlns:a="http://schemas.openxmlformats.org/drawingml/2006/main" noChangeAspect="1"/></wp:cNvGraphicFramePr><a:graphic xmlns:a="http://schemas.openxmlformats.org/drawingml/2006/main"><a:graphicData uri="http://schemas.openxmlformats.org/drawingml/2006/picture"><pic:pic xmlns:pic="http://schemas.openxmlformats.org/drawingml/2006/picture">` +
+      `<pic:nvPicPr><pic:cNvPr id="${k}" name="image${k}"/><pic:cNvPicPr/></pic:nvPicPr><pic:blipFill><a:blip r:embed="rIdImg${k}"/><a:stretch><a:fillRect/></a:stretch></pic:blipFill>` +
+      `<pic:spPr><a:xfrm><a:off x="0" y="0"/><a:ext cx="${cx}" cy="${cy}"/></a:xfrm><a:prstGeom prst="rect"><a:avLst/></a:prstGeom></pic:spPr></pic:pic></a:graphicData></a:graphic></wp:inline></w:drawing></w:r></w:p>`;
+  }
   blocks.forEach((b, i) => {
-    if (b.type === 'p') body += pXml(b, b.pb && i > 0);
+    if (b.type === 'pic') body += picP(b, b.pb && i > 0);
+    else if (b.type === 'p') body += pXml(b, b.pb && i > 0);
     else body += (b.pb && i > 0 ? '<w:p><w:r><w:br w:type="page"/></w:r></w:p>' : '') + tblXml(b) + '<w:p/>';
   });
-  const doc = `<?xml version="1.0" encoding="UTF-8" standalone="yes"?><w:document ${W}><w:body>${body}<w:sectPr><w:pgSz w:w="${PG.W}" w:h="${PG.H}"${PG.W > PG.H ? ' w:orient="landscape"' : ''}/><w:pgMar w:top="${PG.t}" w:right="${PG.r}" w:bottom="${PG.b}" w:left="${PG.l}" w:header="0" w:footer="0" w:gutter="0"/></w:sectPr></w:body></w:document>`;
+  const doc = `<?xml version="1.0" encoding="UTF-8" standalone="yes"?><w:document ${W} xmlns:wp="http://schemas.openxmlformats.org/drawingml/2006/wordprocessingDrawing"><w:body>${body}<w:sectPr><w:pgSz w:w="${PG.W}" w:h="${PG.H}"${PG.W > PG.H ? ' w:orient="landscape"' : ''}/><w:pgMar w:top="${PG.t}" w:right="${PG.r}" w:bottom="${PG.b}" w:left="${PG.l}" w:header="0" w:footer="0" w:gutter="0"/></w:sectPr></w:body></w:document>`;
   const styles = `<?xml version="1.0" encoding="UTF-8" standalone="yes"?><w:styles ${W}><w:docDefaults><w:rPrDefault><w:rPr><w:rFonts w:ascii="맑은 고딕" w:eastAsia="맑은 고딕" w:hAnsi="맑은 고딕" w:cs="맑은 고딕"/><w:sz w:val="20"/><w:szCs w:val="20"/><w:lang w:val="en-US" w:eastAsia="ko-KR"/></w:rPr></w:rPrDefault><w:pPrDefault><w:pPr><w:spacing w:after="0"/></w:pPr></w:pPrDefault></w:docDefaults><w:style w:type="paragraph" w:default="1" w:styleId="Normal"><w:name w:val="Normal"/></w:style><w:style w:type="table" w:default="1" w:styleId="TableNormal"><w:name w:val="Normal Table"/><w:tblPr><w:tblCellMar><w:left w:w="108" w:type="dxa"/><w:right w:w="108" w:type="dxa"/></w:tblCellMar></w:tblPr></w:style></w:styles>`;
   const now = new Date().toISOString().replace(/\.\d+Z$/, 'Z');
   return zipStore([
-    ['[Content_Types].xml', '<?xml version="1.0" encoding="UTF-8" standalone="yes"?><Types xmlns="http://schemas.openxmlformats.org/package/2006/content-types"><Default Extension="rels" ContentType="application/vnd.openxmlformats-package.relationships+xml"/><Default Extension="xml" ContentType="application/xml"/><Override PartName="/word/document.xml" ContentType="application/vnd.openxmlformats-officedocument.wordprocessingml.document.main+xml"/><Override PartName="/word/styles.xml" ContentType="application/vnd.openxmlformats-officedocument.wordprocessingml.styles+xml"/><Override PartName="/docProps/core.xml" ContentType="application/vnd.openxmlformats-package.core-properties+xml"/></Types>'],
+    ['[Content_Types].xml', '<?xml version="1.0" encoding="UTF-8" standalone="yes"?><Types xmlns="http://schemas.openxmlformats.org/package/2006/content-types"><Default Extension="rels" ContentType="application/vnd.openxmlformats-package.relationships+xml"/><Default Extension="xml" ContentType="application/xml"/><Default Extension="png" ContentType="image/png"/><Default Extension="jpg" ContentType="image/jpeg"/><Override PartName="/word/document.xml" ContentType="application/vnd.openxmlformats-officedocument.wordprocessingml.document.main+xml"/><Override PartName="/word/styles.xml" ContentType="application/vnd.openxmlformats-officedocument.wordprocessingml.styles+xml"/><Override PartName="/docProps/core.xml" ContentType="application/vnd.openxmlformats-package.core-properties+xml"/></Types>'],
     ['_rels/.rels', '<?xml version="1.0" encoding="UTF-8" standalone="yes"?><Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships"><Relationship Id="rId1" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/officeDocument" Target="word/document.xml"/><Relationship Id="rId2" Type="http://schemas.openxmlformats.org/package/2006/relationships/metadata/core-properties" Target="docProps/core.xml"/></Relationships>'],
-    ['word/_rels/document.xml.rels', '<?xml version="1.0" encoding="UTF-8" standalone="yes"?><Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships"><Relationship Id="rId1" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/styles" Target="styles.xml"/></Relationships>'],
+    ['word/_rels/document.xml.rels', '<?xml version="1.0" encoding="UTF-8" standalone="yes"?><Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships"><Relationship Id="rId1" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/styles" Target="styles.xml"/>' + imgs.map(x => `<Relationship Id="${x.rid}" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/image" Target="${x.path}"/>`).join('') + '</Relationships>'],
     ['word/document.xml', doc],
     ['word/styles.xml', styles],
+    ...imgs.map(x => ['word/' + x.path, x.bytes]),
     ['docProps/core.xml', `<?xml version="1.0" encoding="UTF-8" standalone="yes"?><cp:coreProperties xmlns:cp="http://schemas.openxmlformats.org/package/2006/metadata/core-properties" xmlns:dc="http://purl.org/dc/elements/1.1/" xmlns:dcterms="http://purl.org/dc/terms/" xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"><dc:title>${xesc(title || '')}</dc:title><dc:creator>일상툴 PDF 변환</dc:creator><dcterms:created xsi:type="dcterms:W3CDTF">${now}</dcterms:created></cp:coreProperties>`]
   ], 'application/vnd.openxmlformats-officedocument.wordprocessingml.document');
 }
