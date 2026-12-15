@@ -9,13 +9,49 @@
   <section class="card">
     <h2>설정</h2>
     <div class="row3">
-      <div><label class="f" for="maxW">긴 변 최대 크기</label>
-        <select id="maxW"><option value="0">원본 유지</option><option value="3000">3000px</option><option value="1920" selected>1920px (일반)</option><option value="1280">1280px</option><option value="1080">1080px (SNS)</option><option value="800">800px</option><option value="640">640px</option></select></div>
+      <div><label class="f" for="sizeMode">크기 바꾸는 방법</label>
+        <select id="sizeMode"><option value="long" selected>긴 변 최대 크기 (용량 줄이기)</option><option value="paper">용지 크기 (A4·A3 등)</option><option value="custom">가로·세로 직접 입력</option><option value="pct">비율(%)로 줄이기·키우기</option></select></div>
       <div><label class="f" for="fmt">저장 형식</label>
         <select id="fmt"><option value="jpeg" selected>JPG</option><option value="webp">WebP</option><option value="png">PNG (용량 큼)</option></select></div>
       <div><label class="f" for="target">목표 용량 <span class="opt">선택</span></label>
         <select id="target"><option value="0">지정 안 함</option><option value="100">100KB 이하</option><option value="200">200KB 이하</option><option value="300">300KB 이하</option><option value="500">500KB 이하</option><option value="1000">1MB 이하</option><option value="2000">2MB 이하</option><option value="5000">5MB 이하</option></select></div>
     </div>
+    <div class="szp" id="szLong">
+      <div class="row3"><div><label class="f" for="maxW">긴 변 최대 크기</label>
+        <select id="maxW"><option value="0">원본 유지</option><option value="3000">3000px</option><option value="1920" selected>1920px (일반)</option><option value="1280">1280px</option><option value="1080">1080px (SNS)</option><option value="800">800px</option><option value="640">640px</option></select></div></div>
+    </div>
+    <div class="szp hidden" id="szPaper">
+      <div class="row3">
+        <div><label class="f" for="paper">용지</label>
+          <select id="paper"><option value="A3">A3 (297×420mm)</option><option value="A4" selected>A4 (210×297mm)</option><option value="A5">A5 (148×210mm)</option><option value="B4">B4 (257×364mm)</option><option value="B5">B5 (182×257mm)</option><option value="LT">레터 (216×279mm)</option><option value="P46">사진 4×6 (102×152mm)</option><option value="P57">사진 5×7 (127×178mm)</option></select></div>
+        <div><label class="f" for="orient">방향</label>
+          <select id="orient"><option value="auto" selected>사진에 맞춤 (자동)</option><option value="p">세로</option><option value="l">가로</option></select></div>
+        <div><label class="f" for="dpi">해상도</label>
+          <select id="dpi"><option value="300" selected>300dpi (인쇄용, 선명)</option><option value="200">200dpi (보통 인쇄)</option><option value="150">150dpi (문서·출력 가볍게)</option><option value="96">96dpi (화면용)</option></select></div>
+      </div>
+    </div>
+    <div class="szp hidden" id="szCustom">
+      <div class="row3">
+        <div><label class="f" for="cw">가로</label><input type="number" id="cw" class="n" min="1" max="20000" inputmode="decimal" placeholder="예: 1920"></div>
+        <div><label class="f" for="ch">세로</label><input type="number" id="ch" class="n" min="1" max="20000" inputmode="decimal" placeholder="예: 1080"></div>
+        <div><label class="f" for="unit">단위</label>
+          <select id="unit"><option value="px" selected>픽셀(px)</option><option value="mm">mm (해상도 300dpi)</option><option value="cm">cm (해상도 300dpi)</option></select></div>
+      </div>
+      <label class="chk"><input type="checkbox" id="keep" checked><span>비율 유지 (한쪽만 넣으면 나머지는 자동, 둘 다 넣으면 그 안에 맞춤)</span></label>
+    </div>
+    <div class="szp hidden" id="szPct">
+      <div class="row3"><div><label class="f" for="pct">비율</label>
+        <select id="pct"><option value="25">25%</option><option value="50" selected>50%</option><option value="75">75%</option><option value="150">150% (키우기)</option><option value="200">200% (키우기)</option></select></div></div>
+    </div>
+    <div id="fitWrap" class="hidden">
+      <label class="f">사진 비율과 크기가 다를 때</label>
+      <div class="radio-group" id="fitGroup" role="radiogroup" aria-label="맞춤 방식">
+        <label><input type="radio" name="fit" value="contain" checked><span>전체 보이게 (빈 곳은 흰 여백)</span></label>
+        <label><input type="radio" name="fit" value="cover"><span>꽉 채우기 (가장자리 잘림)</span></label>
+        <label><input type="radio" name="fit" value="stretch"><span>늘려 맞추기 (비율 무시)</span></label>
+      </div>
+    </div>
+    <p class="hint" id="szHint"></p>
     <div id="qWrap">
       <label class="f" for="q">화질 <b id="qv">80</b>%</label>
       <input type="range" id="q" min="30" max="100" value="80">
