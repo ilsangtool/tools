@@ -281,6 +281,10 @@
   #iList .nm{flex:1 1 auto;font-size:13.5px}
   #iList img{width:44px;height:44px;object-fit:cover}
   #iList button{padding:6px 9px}
+  #eBoxSw{display:flex;flex-wrap:wrap;gap:4px}
+  #eBoxSw button{width:28px;height:28px;min-width:0;min-height:0;padding:0;border-radius:50%;border:2px solid #fff;box-shadow:0 0 0 1px var(--line)}
+  #eBoxSw button.on{box-shadow:0 0 0 2px var(--accent)}
+  #eBoxPick.on{background:var(--accent);color:#fff}
 </style>
 </head>
 <body>
@@ -578,6 +582,15 @@
         <input type="color" id="eColor" value="#111111" aria-label="색 직접 고르기" title="색 직접 고르기">
         <button type="button" class="ghost sm" id="ePick" title="PDF에서 색 뽑기">💧 스포이드</button>
         <code id="eHex">#111111</code>
+      </div>
+    </div>
+    <div class="eopts hidden" id="eBoxOpts">
+      <div class="erow">
+        <span class="sw-l">가리기 색</span>
+        <span id="eBoxSw"></span>
+        <input type="color" id="eBoxColor" value="#ffffff" aria-label="가리기 색 직접 고르기" title="색 직접 고르기">
+        <button type="button" class="ghost sm" id="eBoxPick" title="PDF 바탕색 뽑기">💧 바탕색 뽑기</button>
+        <code id="eBoxHex">#ffffff</code>
       </div>
     </div>
     <p class="hint" id="eToolHint"></p>
@@ -2754,7 +2767,7 @@ $('#mFile').addEventListener('change', e => { mAdd(e.target.files); e.target.val
    - 넣은 것의 위치는 PDF 좌표로 기억 → 쪽을 돌려도 종이에 붙은 것처럼 함께 돈다
    - 원본에서 나온 것(고친 글자·옮긴 영역)은 cover(원래 자리를 덮는 흰 상자)를 함께 가진다
    ========================================================= */
-const E = { doc: null, js: null, name: '', pages: [], cur: -1, tool: 'select', sel: null, view: null, lines: [], orig: null, picking: false, hist: [] };
+const E = { doc: null, js: null, name: '', pages: [], cur: -1, tool: 'select', sel: null, view: null, lines: [], orig: null, picking: false, hist: [], boxColor: '#ffffff', boxPick: false };
 const effRot = p => (p.orig + p.rot) % 360;
 const FALLBACK = '"Malgun Gothic","Apple SD Gothic Neo","Noto Sans KR",sans-serif';
 // 무료(오픈 폰트 라이선스) 한글 글씨체: Google Fonts에서 고른 것만 그때그때 받음
@@ -2776,6 +2789,18 @@ async function ensureFont(id, weight){
 }
 const SW = ['#111111', '#555555', '#999999', '#ffffff', '#c8102e', '#e8590c', '#f2b705', '#2b8a3e', '#0b7285', '#1f4fbf', '#5f3dc4', '#a61e4d', '#7a4b2a', '#0a3d62'];
 $('#eSw').innerHTML = SW.map(c => `<button type="button" data-c="${c}" style="background:${c}" aria-label="색 ${c}" title="${c}"></button>`).join('');
+const BSW = ['#ffffff', '#000000', '#808080', '#d9d9d9', '#fff7e0', '#e8f0fe', '#c00000', '#1f4e9a'];
+$('#eBoxSw').innerHTML = BSW.map(c => `<button type="button" data-c="${c}" style="background:${c}" aria-label="가리기 색 ${c}" title="${c}"></button>`).join('');
+function setBoxColor(c){ E.boxColor = c; $('#eBoxColor').value = c; $('#eBoxHex').textContent = c; $$('#eBoxSw button').forEach(b => b.classList.toggle('on', b.dataset.c === c)); }
+// 「원본 고치기」로 고른 가리기 상자가 있으면 그 상자 색을 바꿈 (가리기 도구에서는 다음에 그릴 상자 색만 정함)
+function eApplyBox(){ const p = E.pages[E.cur]; if (!p || E.sel == null || E.tool === 'white') return; const o = p.ov[E.sel]; if (!o || o.t !== 'white' || o.kind === 'erase' || (o.color || '#ffffff') === E.boxColor) return; ePush(); o.color = E.boxColor; eChanged(); }
+// 바탕색 뽑기: 누른 자리 둘레 점들의 가장 흔한 색 (글자 색이 아니라 바탕)
+function eBgAt(px, py){
+  const c = $('#eCanvas').getContext('2d'), r = 4, d = c.getImageData(Math.max(0, Math.round(px * E.dpr) - r), Math.max(0, Math.round(py * E.dpr) - r), r * 2 + 1, r * 2 + 1).data, cnt = {};
+  let best = '#ffffff', n = 0;
+  for (let i = 0; i < d.length; i += 4) { const k = '#' + [d[i], d[i + 1], d[i + 2]].map(v => (v & 0xF8).toString(16).padStart(2, '0')).join(''); cnt[k] = (cnt[k] || 0) + 1; if (cnt[k] > n) { n = cnt[k]; best = '#' + [d[i], d[i + 1], d[i + 2]].map(v => v.toString(16).padStart(2, '0')).join(''); } }
+  return best;
+}
 function setColor(c){ $('#eColor').value = c; $('#eHex').textContent = c; $$('#eSw button').forEach(b => b.classList.toggle('on', b.dataset.c === c)); }
 setColor('#111111');
 
@@ -2853,7 +2878,7 @@ function eRectV(o, vp){ const r = vp.convertToViewportRectangle(o.r); return [Ma
 const eFill = (ctx, [x, y, w, h], c) => { ctx.fillStyle = c; ctx.fillRect(x, y, w, h); };
 function eDrawOv(ctx, o, vp){
   const R = eRectV(o, vp), [x, y, w, h] = R;
-  if (o.t === 'white') { eFill(ctx, R, '#fff'); return; }
+  if (o.t === 'white') { eFill(ctx, R, o.color || '#fff'); return; }
   if (o.t === 'mark') { ctx.save(); ctx.globalCompositeOperation = 'multiply'; eFill(ctx, R, 'rgba(255,226,0,.38)'); ctx.restore(); return; }
   const im = eImgCache[o.src] && eImgCache[o.src].done; if (!im) return;
   const turn = ((vp.rotation - o.rot) % 360 + 360) % 360, sw = turn % 180 ? h : w, sh = turn % 180 ? w : h;
@@ -2901,14 +2926,17 @@ function eCloseEditor(){ E.cur = -1; E.sel = null; E.orig = null; $('#eEditor').
 const covered = (L, p) => p.ov.some(o => o.cover && o.cover[0] <= L.r[0] + 1 && o.cover[2] >= L.r[2] - 1 && o.cover[1] <= L.r[1] + 1 && o.cover[3] >= L.r[3] - 1);
 function eLayer(){
   const p = E.pages[E.cur]; if (!p) return;
-  const L = $('#eLayer'); L.className = 'elayer tool-' + E.tool + (E.picking ? ' pick' : '');
+  const L = $('#eLayer'); L.className = 'elayer tool-' + E.tool + (E.picking || E.boxPick ? ' pick' : '');
+  const selO = E.sel != null && p.ov[E.sel], boxOn = E.tool === 'white' || (selO && selO.t === 'white' && selO.kind !== 'erase');
+  $('#eBoxOpts').classList.toggle('hidden', !boxOn); $('#eTextOpts').classList.toggle('hidden', E.tool === 'white');
   let h = p.ov.filter(o => o.cover).map(o => { const [x, y, w, hh] = eRectV({ r: o.cover }, E.view); return `<div class="ecover" style="left:${x}px;top:${y}px;width:${w}px;height:${hh}px"></div>`; }).join('');
   if (E.tool === 'select') h += E.lines.map((l, k) => covered(l, p) ? '' : (() => { const [x, y, w, hh] = eRectV(l, E.view); return `<div class="oline${E.orig === k ? ' on' : ''}" data-l="${k}" style="left:${x}px;top:${y}px;width:${w}px;height:${hh}px" title="${esc(l.str)}"></div>`; })()).join('');
   h += p.ov.map((o, k) => {
     const [x, y, w, hh] = eRectV(o, E.view); let inner = '';
     if (o.src) { const turn = ((E.view.rotation - o.rot) % 360 + 360) % 360, sw = turn % 180 ? hh : w, sh = turn % 180 ? w : hh;
       inner = `<img src="${o.src}" alt="" style="position:absolute;left:${(w - sw) / 2}px;top:${(hh - sh) / 2}px;width:${sw}px;height:${sh}px;transform:rotate(${turn}deg)">`; }
-    return `<div class="eo ${o.kind || o.t}${E.sel === k ? ' sel' : ''}" data-k="${k}" style="left:${x}px;top:${y}px;width:${w}px;height:${hh}px">${inner}<span class="h"></span></div>`;
+    const bg = o.t === 'white' && o.color ? `;background:${o.color}` : '';
+    return `<div class="eo ${o.kind || o.t}${E.sel === k ? ' sel' : ''}" data-k="${k}" style="left:${x}px;top:${y}px;width:${w}px;height:${hh}px${bg}">${inner}<span class="h"></span></div>`;
   }).join('');
   L.innerHTML = h;
   $('#eDelSel').disabled = E.sel == null && E.orig == null; $('#eUndo').disabled = !p.hist.length;
@@ -2917,12 +2945,12 @@ const HINTS = {
   select: '<b>원본 PDF의 글자 줄</b>(점선 상자)을 누르면 위 칸에 내용이 나옵니다. 고치면 그 자리에 바로 바뀌고, 글씨체·크기·색도 바꿀 수 있습니다. 「선택한 것 지우기」를 누르면 그 줄을 지웁니다. 넣은 상자는 끌어 옮기고 모서리 점으로 크기를 바꿉니다.',
   area: '<b>도형·표·그림 등 원본의 한 부분</b>을 끌어서 고르세요. 고른 부분이 떨어져 나와 옮기거나 크기를 바꿀 수 있고, 「선택한 것 지우기」로 지울 수 있습니다.',
   text: '위 칸에 글자를 적고, 넣을 곳을 누르세요.',
-  white: '가릴 곳을 끌어서 흰 상자로 덮으세요.',
+  white: '가릴 색을 고르고 가릴 곳을 끌어서 덮으세요. 바탕이 흰색이 아니면 「바탕색 뽑기」로 같은 색을 뽑으면 티가 나지 않습니다. 이미 넣은 상자는 「원본 고치기」에서 누른 뒤 색을 고르면 바뀝니다.',
   mark: '강조할 곳을 끌어서 칠하세요.',
   image: '넣을 곳을 누른 뒤 도장·서명 그림 파일(PNG·JPG)을 고르세요. 배경이 투명한 PNG가 가장 깔끔합니다.',
   sign: '넣을 곳을 누르면 서명을 그리는 창이 열립니다.'
 };
-function eHint(){ $('#eToolHint').innerHTML = E.picking ? '💧 <b>색을 뽑을 곳을 누르세요.</b> 그 자리 색이 글자 색이 됩니다.' : HINTS[E.tool]; }
+function eHint(){ $('#eToolHint').innerHTML = E.boxPick ? '💧 <b>바탕색을 뽑을 곳을 누르세요.</b> 그 자리 바탕색으로 가립니다.' : E.picking ? '💧 <b>색을 뽑을 곳을 누르세요.</b> 그 자리 색이 글자 색이 됩니다.' : HINTS[E.tool]; }
 function ePush(){ const p = E.pages[E.cur]; p.hist.push(JSON.stringify(p.ov)); if (p.hist.length > 50) p.hist.shift(); }
 function eChanged(){ eLayer(); eRedrawOne(E.cur); eSummary(); }
 function eAdd(o){ ePush(); const p = E.pages[E.cur]; p.ov.push(o); E.sel = p.ov.length - 1; E.orig = null; eChanged(); }
@@ -2977,6 +3005,9 @@ $('#eColor').addEventListener('input', () => setColor($('#eColor').value));
 $('#eSizeDn').onclick = () => { $('#eSize').value = Math.max(4, (+$('#eSize').value || 11) - 1); eApplyProps(); };
 $('#eSizeUp').onclick = () => { $('#eSize').value = Math.min(200, (+$('#eSize').value || 11) + 1); eApplyProps(); };
 $('#eSw').addEventListener('click', e => { const b = e.target.closest('button'); if (!b) return; setColor(b.dataset.c); eApplyProps(); });
+$('#eBoxSw').addEventListener('click', e => { const b = e.target.closest('button'); if (!b) return; setBoxColor(b.dataset.c); eApplyBox(); });
+$('#eBoxColor').addEventListener('input', () => { setBoxColor($('#eBoxColor').value); eApplyBox(); });
+$('#eBoxPick').onclick = () => { E.boxPick = !E.boxPick; E.picking = false; $('#ePick').classList.remove('on'); $('#eBoxPick').classList.toggle('on', E.boxPick); eLayer(); eHint(); };
 $('#ePick').onclick = () => { E.picking = !E.picking; $('#ePick').classList.toggle('on', E.picking); eLayer(); eHint(); };
 // 캔버스 픽셀 색 (스포이드·원본 글자 색 알아내기)
 function eColorAt(x, y){ const d = $('#eCanvas').getContext('2d').getImageData(Math.round(x * E.dpr), Math.round(y * E.dpr), 1, 1).data; return '#' + [d[0], d[1], d[2]].map(v => v.toString(16).padStart(2, '0')).join(''); }
@@ -2988,7 +3019,7 @@ function eInkColor(L){ // 줄 안에서 가장 진한 점의 색
 }
 $('#eTools').addEventListener('click', e => {
   const b = e.target.closest('button'); if (!b) return;
-  E.tool = b.dataset.tool; E.orig = null; if (E.picking) { E.picking = false; $('#ePick').classList.remove('on'); }
+  E.tool = b.dataset.tool; E.orig = null; if (E.picking) { E.picking = false; $('#ePick').classList.remove('on'); } if (E.boxPick) { E.boxPick = false; $('#eBoxPick').classList.remove('on'); }
   $$('#eTools button').forEach(x => x.classList.toggle('on', x === b)); eLayer(); eHint();
   if (E.tool === 'text') $('#eText').focus();
 });
@@ -3009,10 +3040,12 @@ const ePt = e => { const r = $('#eStage').getBoundingClientRect(); return [Math.
 $('#eLayer').addEventListener('pointerdown', e => {
   if (E.cur < 0) return; const [px, py] = ePt(e), p = E.pages[E.cur];
   if (E.picking) { setColor(eColorAt(px, py)); E.picking = false; $('#ePick').classList.remove('on'); eLayer(); eHint(); eApplyProps(); toast('색을 뽑았습니다: ' + $('#eColor').value); return; }
+  if (E.boxPick) { setBoxColor(eBgAt(px, py)); E.boxPick = false; $('#eBoxPick').classList.remove('on'); eLayer(); eHint(); eApplyBox(); toast('가리기 색을 뽑았습니다: ' + E.boxColor); return; }
   const box = e.target.closest('.eo');
   if (box && (E.tool === 'select' || E.tool === 'area' || e.target.classList.contains('h'))) {
     const k = +box.dataset.k, o = p.ov[k]; E.sel = k; E.orig = null;
     if (o.kind === 'text') eFillProps(o);
+    if (o.t === 'white' && o.kind !== 'erase') setBoxColor(o.color || '#ffffff');
     const [x, y, w, h] = eRectV(o, E.view);
     eDrag = { mode: e.target.classList.contains('h') ? 'size' : 'move', k, sx: px, sy: py, x, y, w, h, keep: !!o.src, moved: false };
     eLayer(); $('#eLayer').setPointerCapture(e.pointerId); e.preventDefault(); return;
@@ -3040,7 +3073,7 @@ $('#eLayer').addEventListener('pointermove', e => {
 $('#eLayer').addEventListener('pointerup', e => {
   if (!eDrag) return; const [px, py] = ePt(e), d = eDrag; eDrag = null; const p = E.pages[E.cur];
   if (d.mode === 'new') { $('#eNew') && $('#eNew').remove(); const w = Math.abs(px - d.sx), h = Math.abs(py - d.sy), x = Math.min(px, d.sx), y = Math.min(py, d.sy); if (w < 4 || h < 4) return;
-    if (E.tool === 'area') { eCutArea(x, y, w, h); return; } eAdd({ t: E.tool, r: eToPdf(x, y, w, h) }); return; }
+    if (E.tool === 'area') { eCutArea(x, y, w, h); return; } eAdd(E.tool === 'white' ? { t: 'white', r: eToPdf(x, y, w, h), color: E.boxColor } : { t: E.tool, r: eToPdf(x, y, w, h) }); return; }
   if (!d.moved) return;
   const el = $(`#eLayer .eo[data-k="${d.k}"]`); ePush(); p.ov[d.k].r = eToPdf(parseFloat(el.style.left), parseFloat(el.style.top), parseFloat(el.style.width), parseFloat(el.style.height));
   eChanged();
@@ -3110,7 +3143,7 @@ $('#eGo').addEventListener('click', async () => {
       for (const o of p.ov) if (o.cover) box(o.cover, { color: rgb(1, 1, 1) }); // 원래 자리 덮기 먼저
       for (const o of p.ov) {
         const [x0, y0, x1, y1] = o.r;
-        if (o.t === 'white') box(o.r, { color: rgb(1, 1, 1) });
+        if (o.t === 'white') { const h = (o.color || '#ffffff').replace('#', ''); box(o.r, { color: rgb(parseInt(h.slice(0, 2), 16) / 255, parseInt(h.slice(2, 4), 16) / 255, parseInt(h.slice(4, 6), 16) / 255) }); }
         else if (o.t === 'mark') box(o.r, { color: rgb(1, 0.886, 0), opacity: 0.38, blendMode: BlendMode.Multiply });
         else { // 그림을 쪽 방향에 맞춰 세워 넣음 (pdf-lib 회전은 반시계, 기준점은 그림의 왼쪽 아래)
           const im = await embed(o.src), r = o.rot, side = r % 180 === 0, w = side ? x1 - x0 : y1 - y0, h = side ? y1 - y0 : x1 - x0;

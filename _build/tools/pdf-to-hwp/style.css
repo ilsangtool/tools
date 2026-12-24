@@ -94,3 +94,7 @@
   #iList .nm{flex:1 1 auto;font-size:13.5px}
   #iList img{width:44px;height:44px;object-fit:cover}
   #iList button{padding:6px 9px}
+  #eBoxSw{display:flex;flex-wrap:wrap;gap:4px}
+  #eBoxSw button{width:28px;height:28px;min-width:0;min-height:0;padding:0;border-radius:50%;border:2px solid #fff;box-shadow:0 0 0 1px var(--line)}
+  #eBoxSw button.on{box-shadow:0 0 0 2px var(--accent)}
+  #eBoxPick.on{background:var(--accent);color:#fff}
