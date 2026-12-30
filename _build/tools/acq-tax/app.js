@@ -7,12 +7,14 @@ function adjList(){
 const LABEL = { buy: ['취득가액 (매매가)', '계약서에 적힌 실제 거래가격'], gift: ['증여받는 집·땅의 시가인정액', '6개월 안의 매매사례가·감정가. 없으면 공시가격(시가표준액)을 넣으세요'], inherit: ['상속받는 재산의 시가표준액', '주택은 공시가격, 토지는 개별공시지가 × 면적'] };
 tkInit({
   onChange(){
-    const c = $('#cause').value, house = $('#kind').value === 'house', homes = $('#homes').value;
+    const c = $('#cause').value, house = $('#kind').value === 'house', ot = $('#kind').value === 'officetel', homes = $('#homes').value, f = AQ().first || {};
+    const otFirst = ot && c === 'buy' && f.officetel;
     const [l, h] = LABEL[c] || LABEL.buy; $('#priceL').textContent = l; $('#priceHint').textContent = c ? h : '';
     show('#buyCard', c === 'buy' && house); show('#giftCard', c === 'gift' && house); show('#inhCard', c === 'inherit');
     show('#areaBox', house); show('#tempBox', homes === '2' && $('#adj').value === 'yes');
-    show('#redCard', c === 'buy' && house); show('#firstOpt', $('#first').checked); show('#birthOpt', $('#birth').checked);
-    $('#oneHome').closest('label').classList.toggle('hidden', !house); $('#farm').closest('label').classList.toggle('hidden', house);
+    show('#redCard', c === 'buy' && (house || otFirst)); show('#firstOpt', $('#first').checked); show('#youthBox', !!f.capYouth); show('#firstTypeBox', !ot); show('#birthBox', !ot); show('#unsoldBox', !ot);
+    if (ot) { $('#birth').checked = false; $('#unsold').checked = false; } show('#birthOpt', $('#birth').checked);
+    $('#oneHome').closest('label').classList.toggle('hidden', !house); $('#farm').closest('label').classList.toggle('hidden', house || ot);
     $('#adjHint').textContent = '지금의 조정대상지역: ' + adjList();
   },
   required(){
@@ -34,7 +36,7 @@ tkInit({
         edu = rate * 0.1; farm = small ? 0 : 0.002; why = P <= t1 ? '6억 원 이하 1%' : P > t2 ? '9억 원 초과 3%' : `6억~9억 원: (가격 × 2/3억 − 3)% = ${pctS(rate)}`;
         if (homes === 2 && adj) why += ' (일시적 2주택)';
       }
-    } else if (c === 'buy') { rate = a.other; edu = 0.004; farm = 0.002; why = '주택 외 부동산 유상 취득 4%'; }
+    } else if (c === 'buy') { rate = a.other; edu = 0.004; farm = 0.002; why = $('#kind').value === 'officetel' ? '오피스텔은 주거용이어도 취득세는 주택 외 건축물 4%' : '주택 외 부동산 유상 취득 4%'; }
     else if (c === 'gift') {
       const hv = house && $('#gadj').value === 'yes' && !$('#gexcept').checked && mv('pub') >= a.giftHeavyPrice;
       if (hv) { heavy = true; rate = a.giftHeavy; edu = 0.004; farm = small ? 0 : 0.01; why = '조정대상지역 공시가격 3억 원 이상 주택 증여 중과 12%'; }
@@ -47,10 +49,13 @@ tkInit({
     const acq = floor10(P * rate), eduT = floor10(P * edu), farmT = floor10(P * farm);
     // 감면: 생애최초·출산양육·지방 미분양 중 유리한 하나 (지특법 제180조 중복 감면 배제)
     const buyHouse = c === 'buy' && house, homes = +$('#homes').value || 0, cand = [], skip = [];
-    if (buyHouse && $('#first').checked) {
-      const f = a.first || { cap: a.firstCap, capSmall: a.firstCap, price: a.firstPrice }, cap = $('#firstType').value === 'general' ? f.cap : f.capSmall;
-      if (P > f.price) skip.push('생애최초: 12억 원 초과'); else if (homes !== 1 || heavy) skip.push('생애최초: 산 뒤 1주택이어야 함');
-      else cand.push({ k: 'first', n: '생애최초 주택 감면', v: Math.min(acq, cap), note: `최대 ${wk(cap)} (2028.12.31까지)` });
+    const ot = c === 'buy' && $('#kind').value === 'officetel', f = a.first || { cap: a.firstCap, capSmall: a.firstCap, price: a.firstPrice };
+    if ((buyHouse || (ot && f.officetel)) && $('#first').checked) {
+      const youth = f.capYouth && $('#youth').checked;
+      let cap = ot || $('#firstType').value === 'general' ? f.cap : f.capSmall;
+      if (youth) cap = Math.max(cap, f.capYouth);
+      if (P > f.price) skip.push('생애최초: 12억 원 초과'); else if (buyHouse && (homes !== 1 || heavy)) skip.push('생애최초: 산 뒤 1주택이어야 함');
+      else cand.push({ k: 'first', n: '생애최초 ' + (ot ? '주거용 오피스텔' : '주택') + ' 감면', v: Math.min(acq, cap), note: `최대 ${wk(cap)}${youth ? ` (만 ${f.youthAge}세 미만)` : ''} (${f.until ? f.until.replace(/-/g, '.') : '2028.12.31'}까지)` });
     }
     let birthLater = 0;
     if (buyHouse && $('#birth').checked && a.birth) {
@@ -84,6 +89,7 @@ tkInit({
     ]);
     const notes = [];
     notes.push(c === 'buy' ? '신고·납부 기한: 잔금일(등기일이 빠르면 등기일)부터 60일 안.' : c === 'gift' ? '신고·납부 기한: 증여받은 날이 속한 달의 말일부터 3개월 안.' : '신고·납부 기한: 사망한 날이 속한 달의 말일부터 6개월 안.');
+    if (ot) notes.push('주거용 오피스텔은 취득세율이 4%(합계 4.6%)로 주택보다 높지만, 산 뒤에는 주택 수에 들어갑니다 (2020년 8월 12일 이후 취득분).' + (f.officetel ? '' : ' 생애최초 감면은 2027년 1월 1일 취득분부터 12억 원 이하 주거용 오피스텔에도 적용됩니다.'));
     if (c === 'buy' && house) notes.push('주택 수에는 세대원(배우자·30세 미만 미혼 자녀 등)의 주택과 2020년 8월 12일 이후 얻은 분양권·입주권·주거용 오피스텔이 포함됩니다. 공시가격 1억 원 이하 주택 등은 빠집니다.');
     if ($('#temp').checked && !$('#tempBox').classList.contains('hidden')) notes.push('일시적 2주택은 기존 집을 3년(기존 집과 새 집이 모두 조정대상지역이면 2년, 2026년 10월 1일 이후 취득분부터. 2026년 8월 26일 이전 계약·계약금 지급분은 3년) 안에 팔지 않으면 중과세율(8%)과의 차액을 추징합니다.');
     if (refund) notes.push(`<b>출산 전에 산 경우:</b> 지금은 위 금액을 내고, 아이를 낳은 뒤 위택스나 시·군·구청에 경정청구(감면 신청)하면 최대 ${wk(refund)}을 돌려받습니다${red ? ' (지금 받는 다른 감면과의 차액)' : ''}. 출산일 전 1년 안에 산 집이어야 하고, 청구는 신고 기한 다음 날부터 5년 안에 해야 합니다.`);

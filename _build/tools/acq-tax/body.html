@@ -3,7 +3,7 @@
       <h2>① 어떻게 얻나요?</h2>
       <div class="row">
         <div><label class="f" for="cause">취득 방법</label><select id="cause"><option value="" selected disabled>선택하세요</option><option value="buy">매매 (돈을 주고 삼)</option><option value="gift">증여 (대가 없이 받음)</option><option value="inherit">상속</option></select></div>
-        <div><label class="f" for="kind">대상</label><select id="kind"><option value="" selected disabled>선택하세요</option><option value="house">주택 (아파트·빌라·단독·주거용 오피스텔)</option><option value="other">주택 외 (토지·상가·업무용 오피스텔 등)</option></select></div>
+        <div><label class="f" for="kind">대상</label><select id="kind"><option value="" selected disabled>선택하세요</option><option value="house">주택 (아파트·빌라·단독·다가구)</option><option value="officetel">주거용 오피스텔</option><option value="other">주택 외 (토지·상가·업무용 오피스텔 등)</option></select></div>
       </div>
       <label class="f" for="price" id="priceL">취득가액 (매매가)</label>
       <input type="text" id="price" class="m" inputmode="numeric" placeholder="예: 700,000,000"><div class="kor" id="priceKor"></div>
@@ -25,15 +25,18 @@
       <h2>③ 감면 받을 수 있나요? <small class="sub">해당하는 것을 모두 고르세요 · 겹치면 유리한 하나만 적용</small></h2>
       <label class="chk"><input type="checkbox" id="first"><span><b>생애최초 주택 구입</b> — 본인과 배우자 모두 집을 가진 적 없고, 12억 원 이하 주택에 직접 살 목적 (성인)</span></label>
       <div id="firstOpt" class="hidden" style="margin:0 0 8px 30px">
+        <label class="chk hidden" id="youthBox"><input type="checkbox" id="youth"><span>취득일 기준 <b>만 40세 미만</b> (최대 300만 원, 2027년 1월 1일 취득분부터)</span></label>
+        <div id="firstTypeBox">
         <label class="f" for="firstType">어떤 주택인가요?</label>
         <select id="firstType"><option value="" selected disabled>선택하세요</option><option value="general">아파트 등 일반 주택 (최대 200만 원)</option><option value="small">아파트가 아닌 공동주택·도시형생활주택·다가구 중 전용 60㎡ 이하, 3억 원(수도권 6억 원) 이하 (최대 300만 원)</option><option value="depop">인구감소지역에 있는 주택 (최대 300만 원)</option></select>
+        </div>
       </div>
-      <label class="chk"><input type="checkbox" id="birth"><span><b>출산·양육 주택</b> — 2028년 말까지 아이를 낳는 부모가 출산 전 1년~출산 후 5년 안에 사는 12억 원 이하 1주택 (최대 500만 원)</span></label>
+      <label class="chk" id="birthBox"><input type="checkbox" id="birth"><span><b>출산·양육 주택</b> — 2028년 말까지 아이를 낳는 부모가 출산 전 1년~출산 후 5년 안에 사는 12억 원 이하 1주택 (최대 500만 원)</span></label>
       <div id="birthOpt" class="hidden" style="margin:0 0 8px 30px">
         <label class="f" for="birthWhen">출산 시기</label>
         <select id="birthWhen"><option value="" selected disabled>선택하세요</option><option value="done">이미 출산함 (출산 후 5년 안)</option><option value="soon">출산 예정 (1년 안)</option></select>
       </div>
-      <label class="chk"><input type="checkbox" id="unsold"><span><b>지방 준공 후 미분양 아파트</b> — 수도권 밖, 전용 85㎡·6억 원 이하를 건설사(사업주체)에게서 처음 사는 경우, 2026년 12월 31일까지 취득 (25%, 조례로 최대 50%)</span></label>
+      <label class="chk" id="unsoldBox"><input type="checkbox" id="unsold"><span><b>지방 준공 후 미분양 아파트</b> — 수도권 밖, 전용 85㎡·6억 원 이하를 건설사(사업주체)에게서 처음 사는 경우, 2026년 12월 31일까지 취득 (25%, 조례로 최대 50%)</span></label>
       <p class="hint">그 밖에 전세사기 피해주택 취득, 국가유공자 주택 등 개별 감면이 있습니다. 해당하면 위택스나 시·군·구청 세무과에서 확인하세요.</p>
     </section>
 
