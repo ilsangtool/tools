@@ -266,7 +266,7 @@
     "offfail:2026-53"
   ],
   "laws": {},
-  "lastRun": "2026-12-28",
+  "lastRun": "2026-12-31",
   "official": {
     "근로기준법": [
       [
@@ -4199,6 +4199,6 @@
   "status": {
     "officialOk": 0,
     "officialError": "URLError: <urlopen error timed out>",
-    "consecutiveFail": 2
+    "consecutiveFail": 3
   }
 }
